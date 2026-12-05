@@ -1,5 +1,5 @@
 // Offline support: keeps a copy of the library itself on the device.
-const VERSION = 'myapps-v1';
+const VERSION = 'myapps-v2';
 const SHELL = [
   './',
   './index.html',

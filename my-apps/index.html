@@ -39,7 +39,7 @@ header{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--bg) 88
 .bar{display:flex;align-items:center;gap:8px;max-width:1100px;margin:0 auto}
 .bar h1{font-size:30px;line-height:1.05;margin:0;flex:1;letter-spacing:-.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 @media (max-width:430px){.bar h1{font-size:24px}.btn{padding:0 12px}.bar{gap:6px}}
-.bar .back{border:0;background:none;color:var(--acc);font-size:17px;padding:10px 6px 10px 0;min-height:44px}
+.bar .back{border:0;background:none;color:var(--acc);font-size:34px;line-height:1;padding:0 8px 4px 0;min-height:44px}
 .btn{border:0;border-radius:999px;min-height:40px;padding:0 16px;background:var(--card);color:var(--ink);box-shadow:var(--shadow);font-weight:600;font-size:15px;white-space:nowrap}
 .btn.pri{background:var(--acc);color:var(--acc-ink)}
 .btn.on{background:var(--ink);color:var(--bg)}
@@ -56,6 +56,9 @@ main{max-width:1100px;margin:0 auto;padding:14px calc(var(--sr) + 18px) calc(var
 .ic.txt{font-size:26px;letter-spacing:-.02em}
 .ic.folder{background:color-mix(in srgb,var(--ink) 10%,var(--card));display:grid;grid-template-columns:1fr 1fr;gap:5px;padding:9px;place-items:stretch}
 .ic.folder i{border-radius:6px;display:block}
+.ic.folder i.sub{background:color-mix(in srgb,var(--ink) 22%,var(--card));box-shadow:inset 0 0 0 2px color-mix(in srgb,var(--ink) 30%,transparent)}
+.crumbs{display:flex;flex-wrap:wrap;gap:4px;align-items:center;max-width:1100px;margin:6px auto 0;font-size:14px;color:var(--sub)}
+.crumbs button{border:0;background:none;color:var(--acc);padding:4px 2px;font-size:14px}
 .name{font-size:13px;line-height:1.2;text-align:center;max-width:96px;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;word-break:break-word}
 .arranging .tile{touch-action:none;cursor:grab}
 .arranging .tile .ic{animation:wig .3s ease-in-out infinite alternate}
@@ -116,12 +119,13 @@ main{max-width:1100px;margin:0 auto;padding:14px calc(var(--sr) + 18px) calc(var
 <body>
 <header>
   <div class="bar">
-    <button class="back hidden" id="backBtn">‹ Apps</button>
+    <button class="back hidden" id="backBtn" aria-label="Back">‹</button>
     <h1 id="title">My Apps</h1>
     <button class="btn" id="arrangeBtn">Arrange</button>
     <button class="btn pri" id="addBtn" aria-label="Add an app">+ Add</button>
     <button class="btn icon" id="menuBtn" aria-label="More">⋯</button>
   </div>
+  <nav class="crumbs hidden" id="crumbs"></nav>
   <input class="search" id="search" type="search" placeholder="Search your apps" autocomplete="off">
 </header>
 <main id="main">
@@ -200,9 +204,15 @@ function iconHTML(a) {
   return `<span class="ic${isEmoji ? '' : ' txt'}" style="background:${esc(a.color || COLORS[0])}">${esc(ic)}</span>`;
 }
 function folderIconHTML(f) {
-  const kids = S.apps.filter(a => a.folderId === f.id).sort(byOrder).slice(0, 4);
-  return `<span class="ic folder">${[0, 1, 2, 3].map(i => `<i style="background:${kids[i] ? esc(kids[i].color) : 'transparent'}"></i>`).join('')}</span>`;
+  const kids = [...S.folders.filter(x => parentOf(x) === f.id).map(x => ({ sub: 1, order: x.order })), ...S.apps.filter(a => appHome(a) === f.id)].sort(byOrder).slice(0, 4);
+  return `<span class="ic folder">${[0, 1, 2, 3].map(i => kids[i]?.sub ? '<i class="sub"></i>' : `<i style="background:${kids[i] ? esc(kids[i].color) : 'transparent'}"></i>`).join('')}</span>`;
 }
+const fExists = id => !!id && S.folders.some(f => f.id === id);
+const parentOf = f => fExists(f?.parentId) && f.parentId !== f.id ? f.parentId : null;
+const appHome = a => fExists(a.folderId) ? a.folderId : null;
+function pathOf(id) { const out = []; let f = S.folders.find(x => x.id === id), n = 0; while (f && n++ < 50) { out.unshift(f); f = S.folders.find(x => x.id === parentOf(f)); } return out; }
+function isInside(id, ancestor) { return pathOf(id).some(f => f.id === ancestor); } // id is ancestor or below it
+function countIn(id) { return { apps: S.apps.filter(a => appHome(a) === id).length, folders: S.folders.filter(f => parentOf(f) === id).length }; }
 const byOrder = (a, b) => (a.order ?? 0) - (b.order ?? 0) || (a.created ?? 0) - (b.created ?? 0);
 
 function items() {
@@ -210,8 +220,7 @@ function items() {
     const q = S.q.toLowerCase();
     return S.apps.filter(a => a.name.toLowerCase().includes(q)).sort((a, b) => a.name.localeCompare(b.name)).map(a => ({ kind: 'app', v: a }));
   }
-  if (S.folder) return S.apps.filter(a => a.folderId === S.folder).sort(byOrder).map(a => ({ kind: 'app', v: a }));
-  return [...S.folders.map(f => ({ kind: 'folder', v: f })), ...S.apps.filter(a => !a.folderId || !S.folders.some(f => f.id === a.folderId)).map(a => ({ kind: 'app', v: a }))]
+  return [...S.folders.filter(f => parentOf(f) === S.folder).map(f => ({ kind: 'folder', v: f })), ...S.apps.filter(a => appHome(a) === S.folder).map(a => ({ kind: 'app', v: a }))]
     .sort((x, y) => byOrder(x.v, y.v));
 }
 
@@ -220,11 +229,14 @@ function render() {
   if (S.folder && !f) S.folder = null;
   $('title').textContent = f ? f.name : 'My Apps';
   $('backBtn').classList.toggle('hidden', !f);
+  const pth = f ? pathOf(f.id) : [];
+  $('crumbs').classList.toggle('hidden', pth.length < 2);
+  $('crumbs').innerHTML = pth.length < 2 ? '' : ['<button data-go="">My Apps</button>', ...pth.slice(0, -1).map(x => `<button data-go="${esc(x.id)}">${esc(x.name)}</button>`), `<span>${esc(f.name)}</span>`].join(' › ');
   $('arrangeBtn').textContent = S.arranging ? 'Done' : 'Arrange';
   $('arrangeBtn').classList.toggle('on', S.arranging);
   $('main').classList.toggle('arranging', S.arranging);
   $('hint').textContent = S.arranging
-    ? (S.folder ? 'Drag to reorder. Tap an app to rename, recolour or move it out.' : 'Drag to reorder. Drop an app on a folder to put it inside. Tap to edit.')
+    ? 'Drag to reorder. Drop an app or a folder onto a folder to put it inside. Tap anything to rename it or move it.'
     : '';
   const list = items();
   $('grid').innerHTML = list.map(({ kind, v }) => `<li class="tile" data-kind="${kind}" data-id="${esc(v.id)}">
@@ -233,7 +245,7 @@ function render() {
   const e = $('empty');
   e.classList.toggle('hidden', list.length > 0);
   if (!list.length) e.innerHTML = S.q ? `<b>No matches</b>Nothing called “${esc(S.q)}”.`
-    : S.folder ? `<b>This folder is empty</b>Tap Arrange on the main screen and drop apps onto this folder.`
+    : S.folder ? `<b>This folder is empty</b>Tap Arrange and drop apps or folders onto it, or tap ⋯ › New folder to make a group inside it.`
     : `<b>No apps yet</b>Tap <strong>+ Add</strong> and choose an HTML file, or paste the code of an app Claude made for you.`;
 }
 
@@ -268,7 +280,7 @@ window.addEventListener('pointermove', e => {
     const r = over.getBoundingClientRect();
     const cx = r.left + r.width / 2, ic = over.querySelector('.ic').getBoundingClientRect();
     const onIcon = e.clientX > ic.left - 4 && e.clientX < ic.right + 4 && e.clientY > ic.top - 4 && e.clientY < ic.bottom + 4;
-    if (over.dataset.kind === 'folder' && drag.kind === 'app' && onIcon) {
+    if (over.dataset.kind === 'folder' && onIcon && (drag.kind === 'app' || !isInside(over.dataset.id, drag.id))) {
       over.classList.add('target'); drag.into = over.dataset.id; drag.last = null; return;
     }
     const side = e.clientX < cx ? 'b' : 'a', key = over.dataset.id + side;
@@ -286,8 +298,8 @@ async function endPress(e) {
   if (drag) {
     const d = drag; drag = null; d.ghost.remove();
     if (d.into) {
-      const a = S.apps.find(x => x.id === d.id);
-      a.folderId = d.into; a.order = Date.now(); await put('apps', a);
+      if (d.kind === 'app') { const a = S.apps.find(x => x.id === d.id); a.folderId = d.into; a.order = Date.now(); await put('apps', a); }
+      else { const g = S.folders.find(x => x.id === d.id); g.parentId = d.into; g.order = Date.now(); await put('folders', g); }
       toast(`Moved to ${S.folders.find(f => f.id === d.into).name}`);
     } else {
       const ids = [...$('grid').children].map(li => [li.dataset.kind, li.dataset.id]);
@@ -324,7 +336,13 @@ $('search').addEventListener('input', e => { S.q = e.target.value.trim(); render
 window.addEventListener('popstate', () => {
   if (S.open) return closeApp(true);
   if (closeSheet()) return;
-  if (S.folder) { S.folder = null; render(); }
+  if (S.folder) { S.folder = parentOf(S.folders.find(f => f.id === S.folder)); render(); }
+});
+$('crumbs').addEventListener('click', e => {
+  const b = e.target.closest('[data-go]'); if (!b) return;
+  const target = b.dataset.go || null;
+  const steps = pathOf(S.folder).length - pathOf(target).length;
+  if (steps > 0) history.go(-steps);
 });
 
 /* ---------- running an app ---------- */
@@ -408,8 +426,13 @@ function wireSwatches(root, on) {
     root.querySelectorAll('.sw button').forEach(x => x.setAttribute('aria-pressed', x === b)); on(b.dataset.c);
   });
 }
-function folderOptions(cur) {
-  return `<option value="">Main screen (no folder)</option>${S.folders.sort(byOrder).map(f => `<option value="${esc(f.id)}"${f.id === cur ? ' selected' : ''}>${esc(f.name)}</option>`).join('')}<option value="__new">New folder…</option>`;
+function folderTree(skip) { // folders in display order with depth; skip = folder whose branch is left out
+  const out = [];
+  const walk = (pid, d) => S.folders.filter(f => parentOf(f) === pid && f.id !== skip).sort(byOrder).forEach(f => { out.push({ f, d }); walk(f.id, d + 1); });
+  walk(null, 0); return out;
+}
+function folderOptions(cur, skip, newLabel = 'New folder…') {
+  return `<option value="">Main screen (no folder)</option>${folderTree(skip).map(({ f, d }) => `<option value="${esc(f.id)}"${f.id === cur ? ' selected' : ''}>${'\u00a0\u00a0\u00a0'.repeat(d)}${d ? '↳ ' : ''}${esc(f.name)}</option>`).join('')}${newLabel ? `<option value="__new">${newLabel}</option>` : ''}`;
 }
 function titleOf(html) {
   const m = html.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
@@ -547,16 +570,17 @@ function editApp(id, isNew) {
 }
 
 /* Folders */
-async function newFolder() {
+async function newFolder(parentId = S.folder) {
   return new Promise(res => {
     let done = false;
     const s = sheet(`<h2><span>New folder</span><button class="btn" data-close>Cancel</button></h2>
       <label for="fName">Folder name</label><input type="text" id="fName" placeholder="e.g. Games">
+      <label for="fIn">Put it inside</label><select id="fIn">${folderOptions(parentId, null, '')}</select>
       <div class="row" style="margin-top:16px"><button class="btn pri" id="fSave">Create folder</button></div>`, sh => {
       sh.querySelector('[data-close]').onclick = () => { closeSheet(); if (!done) res(null); };
       const go = async () => {
         const name = sh.querySelector('#fName').value.trim(); if (!name) return toast('Give the folder a name');
-        const f = { id: uid(), name, order: Date.now(), created: Date.now() };
+        const f = { id: uid(), name, parentId: sh.querySelector('#fIn').value || null, order: Date.now(), created: Date.now() };
         await put('folders', f); S.folders.push(f); done = true; closeSheet(); render(); res(f);
       };
       sh.querySelector('#fSave').onclick = go;
@@ -566,18 +590,29 @@ async function newFolder() {
 }
 function editFolder(id) {
   const f = S.folders.find(x => x.id === id); if (!f) return;
-  const n = S.apps.filter(a => a.folderId === id).length;
+  const c = countIn(id);
+  const desc = [`${c.apps} app${c.apps === 1 ? '' : 's'}`, c.folders ? `${c.folders} folder${c.folders === 1 ? '' : 's'}` : ''].filter(Boolean).join(', ');
   const s = sheet(`<h2><span>Folder</span><button class="btn pri" id="gDone">Done</button></h2>
     <label for="gName">Name</label><input type="text" id="gName" value="${esc(f.name)}">
+    <label for="gIn">Inside</label><select id="gIn">${folderOptions(parentOf(f), id, '')}</select>
     <ul class="list" style="margin-top:14px">
-      <li><button id="gOpen">Open folder<small>${n} app${n === 1 ? '' : 's'}</small></button></li>
-      <li><button id="gDel" class="danger">Delete folder<small>Its apps move back to the main screen.</small></button></li>
+      <li><button id="gOpen">Open folder<small>${desc}</small></button></li>
+      <li><button id="gSub">New folder inside this one</button></li>
+      <li><button id="gDel" class="danger">Delete folder<small>What’s inside moves up one level. No apps are deleted.</small></button></li>
     </ul>`);
-  const save = async () => { f.name = s.querySelector('#gName').value.trim() || f.name; await put('folders', f); render(); };
+  const save = async () => {
+    f.name = s.querySelector('#gName').value.trim() || f.name;
+    const pid = s.querySelector('#gIn').value || null;
+    if (pid !== parentOf(f) && !(pid && isInside(pid, id))) { f.parentId = pid; f.order = Date.now(); }
+    await put('folders', f); render();
+  };
+  s.querySelector('#gSub').onclick = async () => { await save(); newFolder(id); };
   s.querySelector('#gDone').onclick = async () => { await save(); closeSheet(); };
   s.querySelector('#gOpen').onclick = async () => { await save(); closeSheet(); openFolder(id); };
   s.querySelector('#gDel').onclick = async () => {
-    for (const a of S.apps.filter(a => a.folderId === id)) { a.folderId = null; a.order = Date.now(); await put('apps', a); }
+    const up = parentOf(f);
+    for (const a of S.apps.filter(a => appHome(a) === id)) { a.folderId = up; a.order = Date.now(); await put('apps', a); }
+    for (const g of S.folders.filter(g => parentOf(g) === id)) { g.parentId = up; g.order = Date.now(); await put('folders', g); }
     await del('folders', id); S.folders = S.folders.filter(x => x.id !== id); closeSheet(); render(); toast('Folder deleted');
   };
 }
@@ -633,7 +668,7 @@ function help() {
       <li>Here, tap <b>+ Add</b> › <b>Choose file</b>. Or copy the code and use <b>Paste code</b>.</li>
       <li>Pick an icon and colour, then tap <b>Done</b>.</li>
     </ol>
-    <p><b>Arranging:</b> tap Arrange (or press and hold an app). Drag apps to reorder them and drop one on a folder to put it inside. Tap an app while arranging to rename it, change its look or move it.</p>
+    <p><b>Arranging:</b> tap Arrange (or press and hold an app). Drag apps to reorder them and drop one on a folder to put it inside. Folders can go inside other folders too, as groups and subgroups. Tap an app while arranging to rename it, change its look or move it.</p>
     <p><b>Your data:</b> apps and what they save live on this device only, and work without internet. To copy your library to another device, use <b>Back up all apps</b>, send the file (AirDrop works well), then <b>Restore from a backup</b> there. Back up now and then.</p>
   </div>`);
 }
