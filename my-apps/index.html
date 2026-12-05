@@ -1,0 +1,673 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>My Apps</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/favicon-32.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="My Apps">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#16181d">
+<style>
+/*
+VOICE: a calm, personal home screen; quiet frame, the apps are the colour.
+IDEA: a toy shelf / springboard you arrange yourself.
+PICTURE: the grid of app tiles itself.
+COLOUR and TYPE: near-black ink ground at night, paper white by day; tomato accent; Apple system font.
+LAYOUT: header bar, search, wrapping grid of tiles; sheets slide up for add/edit; app opens full screen.
+*/
+:root{color-scheme:light dark;
+  --bg:light-dark(#fbfaf8,#16181d);--ink:light-dark(#17181b,#f2f2f0);--sub:light-dark(#6b6d73,#9a9ca3);
+  --card:light-dark(#ffffff,#22252c);--line:light-dark(#e6e4df,#30333b);--acc:#ff5a36;--acc-ink:#fff;
+  --shadow:0 1px 2px rgba(0,0,0,.08),0 6px 18px rgba(0,0,0,.08);
+  --st:env(safe-area-inset-top);--sb:env(safe-area-inset-bottom);--sl:env(safe-area-inset-left);--sr:env(safe-area-inset-right)}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 -apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,sans-serif;
+  -webkit-tap-highlight-color:transparent;overflow-x:clip}
+button,input,textarea,select{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.hidden{display:none!important}
+
+header{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
+  padding:calc(var(--st) + 10px) calc(var(--sr) + 18px) 10px calc(var(--sl) + 18px)}
+.bar{display:flex;align-items:center;gap:8px;max-width:1100px;margin:0 auto}
+.bar h1{font-size:30px;line-height:1.05;margin:0;flex:1;letter-spacing:-.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media (max-width:430px){.bar h1{font-size:24px}.btn{padding:0 12px}.bar{gap:6px}}
+.bar .back{border:0;background:none;color:var(--acc);font-size:17px;padding:10px 6px 10px 0;min-height:44px}
+.btn{border:0;border-radius:999px;min-height:40px;padding:0 16px;background:var(--card);color:var(--ink);box-shadow:var(--shadow);font-weight:600;font-size:15px;white-space:nowrap}
+.btn.pri{background:var(--acc);color:var(--acc-ink)}
+.btn.on{background:var(--ink);color:var(--bg)}
+.btn.icon{width:40px;padding:0;font-size:20px;line-height:1}
+.search{max-width:1100px;margin:10px auto 0;display:block;width:100%;border:1px solid var(--line);background:var(--card);border-radius:12px;padding:10px 14px;font-size:16px}
+
+main{max-width:1100px;margin:0 auto;padding:14px calc(var(--sr) + 18px) calc(var(--sb) + 40px) calc(var(--sl) + 18px)}
+.hint{color:var(--sub);font-size:14px;margin:0 0 12px;min-height:1em}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(88px,1fr));gap:22px 14px;list-style:none;margin:0;padding:0}
+.tile{display:flex;flex-direction:column;align-items:center;gap:7px;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;position:relative;touch-action:manipulation}
+.tile button.face{border:0;padding:0;background:none;display:block}
+.ic{width:72px;height:72px;border-radius:18px;display:grid;place-items:center;font-size:36px;line-height:1;color:#fff;font-weight:700;
+  box-shadow:inset 0 -3px 0 rgba(0,0,0,.14),inset 0 1px 0 rgba(255,255,255,.25),var(--shadow);overflow:hidden}
+.ic.txt{font-size:26px;letter-spacing:-.02em}
+.ic.folder{background:color-mix(in srgb,var(--ink) 10%,var(--card));display:grid;grid-template-columns:1fr 1fr;gap:5px;padding:9px;place-items:stretch}
+.ic.folder i{border-radius:6px;display:block}
+.name{font-size:13px;line-height:1.2;text-align:center;max-width:96px;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;word-break:break-word}
+.arranging .tile{touch-action:none;cursor:grab}
+.arranging .tile .ic{animation:wig .3s ease-in-out infinite alternate}
+.arranging .tile:nth-child(2n) .ic{animation-delay:-.15s}
+@keyframes wig{from{transform:rotate(-1.6deg)}to{transform:rotate(1.6deg)}}
+@media (prefers-reduced-motion:reduce){.arranging .tile .ic{animation:none;outline:2px dashed var(--sub);outline-offset:3px}}
+.tile.ghost{opacity:.25}
+.tile.target .ic{outline:3px solid var(--acc);outline-offset:4px;transform:scale(1.08)}
+.drag{position:fixed;z-index:50;pointer-events:none;transform:translate(-50%,-50%) scale(1.12);filter:drop-shadow(0 12px 18px rgba(0,0,0,.3))}
+
+.empty{text-align:center;padding:40px 10px;color:var(--sub);max-width:460px;margin:0 auto}
+.empty b{color:var(--ink);display:block;font-size:20px;margin-bottom:6px}
+
+/* sheets */
+.scrim{position:fixed;inset:0;z-index:20;background:rgba(0,0,0,.4);display:flex;align-items:flex-end;justify-content:center}
+.sheet{background:var(--bg);width:100%;max-width:560px;max-height:92vh;overflow:auto;border-radius:20px 20px 0 0;
+  padding:18px calc(var(--sr) + 20px) calc(var(--sb) + 20px) calc(var(--sl) + 20px);box-shadow:0 -10px 40px rgba(0,0,0,.25);animation:up .22s ease-out}
+@media (min-width:700px){.scrim{align-items:center}.sheet{border-radius:20px}}
+@keyframes up{from{transform:translateY(30px);opacity:0}}
+@media (prefers-reduced-motion:reduce){.sheet{animation:none}}
+.sheet h2{font-size:22px;margin:0 0 14px;display:flex;align-items:center;gap:10px}
+.sheet h2 span{flex:1}
+.sheet label{display:block;font-size:13px;color:var(--sub);margin:14px 0 6px;font-weight:600}
+.sheet input[type=text],.sheet textarea,.sheet select{width:100%;border:1px solid var(--line);background:var(--card);border-radius:12px;padding:11px 13px;font-size:16px}
+.sheet textarea{min-height:160px;font:13px/1.4 ui-monospace,Menlo,monospace}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.row .btn{flex:1 1 auto}
+.sw{display:flex;gap:8px;flex-wrap:wrap}
+.sw button{width:36px;height:36px;border-radius:50%;border:3px solid transparent;padding:0}
+.sw button[aria-pressed=true]{border-color:var(--ink)}
+.preview{display:flex;align-items:center;gap:14px;margin-top:4px}
+.tabs{display:flex;background:var(--card);border-radius:12px;padding:4px;gap:4px;border:1px solid var(--line)}
+.tabs button{flex:1;border:0;background:none;border-radius:9px;padding:9px;font-weight:600;font-size:15px}
+.tabs button[aria-selected=true]{background:var(--ink);color:var(--bg)}
+.drop{border:2px dashed var(--line);border-radius:14px;padding:22px;text-align:center;color:var(--sub)}
+.drop .btn{margin-top:10px}
+.danger{color:#d93a1a}
+.list{list-style:none;padding:0;margin:0}
+.list li{border-bottom:1px solid var(--line)}
+.list button{width:100%;text-align:left;border:0;background:none;padding:14px 2px;min-height:48px;font-size:16px}
+.list small{display:block;color:var(--sub);font-size:13px}
+.note{font-size:14px;color:var(--sub);margin:12px 0 0}
+.help p,.help li{font-size:15px}
+.help code{background:var(--card);padding:1px 5px;border-radius:5px;border:1px solid var(--line);font-size:13px}
+
+/* player */
+#player{position:fixed;inset:0;z-index:30;background:var(--bg);display:flex;flex-direction:column}
+#player .pbar{display:flex;align-items:center;gap:6px;padding:calc(var(--st) + 4px) calc(var(--sr) + 10px) 4px calc(var(--sl) + 6px);border-bottom:1px solid var(--line);background:var(--bg)}
+#player .pbar b{flex:1;text-align:center;font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#player .pbar button{border:0;background:none;color:var(--acc);font-size:17px;min-height:44px;padding:0 10px}
+#player iframe{flex:1;width:100%;border:0;background:#fff}
+#player.full .pbar{display:none}
+#exitfull{position:fixed;z-index:31;top:calc(var(--st) + 8px);right:calc(var(--sr) + 8px);border:0;border-radius:999px;background:rgba(0,0,0,.45);color:#fff;width:36px;height:36px;font-size:18px;opacity:.55}
+
+#toast{position:fixed;left:50%;bottom:calc(var(--sb) + 24px);transform:translateX(-50%);z-index:60;background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:999px;font-size:15px;box-shadow:var(--shadow);max-width:90vw;text-align:center}
+</style>
+</head>
+<body>
+<header>
+  <div class="bar">
+    <button class="back hidden" id="backBtn">‹ Apps</button>
+    <h1 id="title">My Apps</h1>
+    <button class="btn" id="arrangeBtn">Arrange</button>
+    <button class="btn pri" id="addBtn" aria-label="Add an app">+ Add</button>
+    <button class="btn icon" id="menuBtn" aria-label="More">⋯</button>
+  </div>
+  <input class="search" id="search" type="search" placeholder="Search your apps" autocomplete="off">
+</header>
+<main id="main">
+  <p class="hint" id="hint"></p>
+  <ul class="grid" id="grid"></ul>
+  <div class="empty hidden" id="empty"></div>
+</main>
+
+<div id="player" class="hidden">
+  <div class="pbar">
+    <button id="closeApp">‹ Apps</button>
+    <b id="appTitle"></b>
+    <button id="reloadApp" aria-label="Restart app">↻</button>
+    <button id="fullApp" aria-label="Full screen">⤢</button>
+  </div>
+  <iframe id="frame" title="App"></iframe>
+</div>
+<button id="exitfull" class="hidden" aria-label="Show bar">✕</button>
+<div id="toast" class="hidden" role="status"></div>
+<input type="file" id="fileIn" class="hidden" accept=".html,.htm,text/html" multiple>
+<input type="file" id="backupIn" class="hidden" accept=".json,application/json">
+
+<script>
+{
+/* ---------- storage (IndexedDB, on this device) ---------- */
+const DBN = 'my-apps', DBV = 1;
+let dbp;
+function db() {
+  return dbp ||= new Promise((res, rej) => {
+    const r = indexedDB.open(DBN, DBV);
+    r.onupgradeneeded = () => {
+      const d = r.result;
+      for (const s of ['apps', 'folders', 'appdata', 'meta']) if (!d.objectStoreNames.contains(s)) d.createObjectStore(s, { keyPath: 'id' });
+    };
+    r.onsuccess = () => res(r.result);
+    r.onerror = () => rej(r.error);
+  });
+}
+async function tx(store, mode, fn) {
+  const d = await db();
+  return new Promise((res, rej) => {
+    const t = d.transaction(store, mode), s = t.objectStore(store);
+    let out; const r = fn(s);
+    if (r) r.onsuccess = () => { out = r.result; };
+    t.oncomplete = () => res(out);
+    t.onerror = () => rej(t.error);
+  });
+}
+const all = s => tx(s, 'readonly', st => st.getAll());
+const get = (s, id) => tx(s, 'readonly', st => st.get(id));
+const put = (s, v) => tx(s, 'readwrite', st => st.put(v));
+const del = (s, id) => tx(s, 'readwrite', st => st.delete(id));
+
+/* ---------- state ---------- */
+const S = { apps: [], folders: [], folder: null, arranging: false, q: '', open: null };
+const COLORS = ['#ff5a36', '#ff9f1c', '#f2c12e', '#3bb273', '#14a3a3', '#3d7bf2', '#6c5ce7', '#d6409f', '#8a5a44', '#4a4e57'];
+const $ = id => document.getElementById(id);
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+function toast(msg) {
+  const t = $('toast'); t.textContent = msg; t.classList.remove('hidden');
+  clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.add('hidden'), 2600);
+}
+
+async function load() {
+  S.apps = await all('apps'); S.folders = await all('folders');
+  const seeded = await get('meta', 'seeded');
+  if (!seeded) { await seed(); await put('meta', { id: 'seeded', v: 1 }); S.apps = await all('apps'); }
+  render();
+}
+
+/* ---------- rendering ---------- */
+function iconHTML(a) {
+  const ic = a.icon || (a.name || '?').trim().slice(0, 1).toUpperCase();
+  const isEmoji = /\p{Extended_Pictographic}/u.test(ic);
+  return `<span class="ic${isEmoji ? '' : ' txt'}" style="background:${esc(a.color || COLORS[0])}">${esc(ic)}</span>`;
+}
+function folderIconHTML(f) {
+  const kids = S.apps.filter(a => a.folderId === f.id).sort(byOrder).slice(0, 4);
+  return `<span class="ic folder">${[0, 1, 2, 3].map(i => `<i style="background:${kids[i] ? esc(kids[i].color) : 'transparent'}"></i>`).join('')}</span>`;
+}
+const byOrder = (a, b) => (a.order ?? 0) - (b.order ?? 0) || (a.created ?? 0) - (b.created ?? 0);
+
+function items() {
+  if (S.q) {
+    const q = S.q.toLowerCase();
+    return S.apps.filter(a => a.name.toLowerCase().includes(q)).sort((a, b) => a.name.localeCompare(b.name)).map(a => ({ kind: 'app', v: a }));
+  }
+  if (S.folder) return S.apps.filter(a => a.folderId === S.folder).sort(byOrder).map(a => ({ kind: 'app', v: a }));
+  return [...S.folders.map(f => ({ kind: 'folder', v: f })), ...S.apps.filter(a => !a.folderId || !S.folders.some(f => f.id === a.folderId)).map(a => ({ kind: 'app', v: a }))]
+    .sort((x, y) => byOrder(x.v, y.v));
+}
+
+function render() {
+  const f = S.folders.find(x => x.id === S.folder);
+  if (S.folder && !f) S.folder = null;
+  $('title').textContent = f ? f.name : 'My Apps';
+  $('backBtn').classList.toggle('hidden', !f);
+  $('arrangeBtn').textContent = S.arranging ? 'Done' : 'Arrange';
+  $('arrangeBtn').classList.toggle('on', S.arranging);
+  $('main').classList.toggle('arranging', S.arranging);
+  $('hint').textContent = S.arranging
+    ? (S.folder ? 'Drag to reorder. Tap an app to rename, recolour or move it out.' : 'Drag to reorder. Drop an app on a folder to put it inside. Tap to edit.')
+    : '';
+  const list = items();
+  $('grid').innerHTML = list.map(({ kind, v }) => `<li class="tile" data-kind="${kind}" data-id="${esc(v.id)}">
+      <button class="face" aria-label="${esc(v.name)}">${kind === 'folder' ? folderIconHTML(v) : iconHTML(v)}</button>
+      <span class="name">${esc(v.name)}</span></li>`).join('');
+  const e = $('empty');
+  e.classList.toggle('hidden', list.length > 0);
+  if (!list.length) e.innerHTML = S.q ? `<b>No matches</b>Nothing called “${esc(S.q)}”.`
+    : S.folder ? `<b>This folder is empty</b>Tap Arrange on the main screen and drop apps onto this folder.`
+    : `<b>No apps yet</b>Tap <strong>+ Add</strong> and choose an HTML file, or paste the code of an app Claude made for you.`;
+}
+
+/* ---------- tile taps, long press, drag to arrange ---------- */
+let press = null, drag = null;
+$('grid').addEventListener('pointerdown', e => {
+  const li = e.target.closest('.tile'); if (!li || e.button > 0) return;
+  press = { li, x: e.clientX, y: e.clientY, id: e.pointerId, t: Date.now() };
+  if (!S.arranging) press.timer = setTimeout(() => { // long press starts arranging
+    press && (press.long = true); S.arranging = true; render(); navigator.vibrate?.(15);
+  }, 550);
+});
+window.addEventListener('pointermove', e => {
+  if (!press || e.pointerId !== press.id) return;
+  const dx = e.clientX - press.x, dy = e.clientY - press.y;
+  if (!drag && Math.hypot(dx, dy) > 8) {
+    clearTimeout(press.timer);
+    if (!S.arranging || S.q) { press = null; return; }
+    const li = $('grid').querySelector(`.tile[data-id="${CSS.escape(press.li.dataset.id)}"]`);
+    if (!li) { press = null; return; }
+    const ghost = li.cloneNode(true); ghost.className = 'tile drag'; document.body.append(ghost);
+    li.classList.add('ghost');
+    drag = { li, ghost, kind: li.dataset.kind, id: li.dataset.id, into: null };
+  }
+  if (drag) {
+    e.preventDefault();
+    drag.ghost.style.left = e.clientX + 'px'; drag.ghost.style.top = e.clientY + 'px';
+    const over = document.elementFromPoint(e.clientX, e.clientY)?.closest('.tile');
+    document.querySelectorAll('.tile.target').forEach(t => t.classList.remove('target'));
+    drag.into = null;
+    if (!over || over === drag.li) return;
+    const r = over.getBoundingClientRect();
+    const cx = r.left + r.width / 2, ic = over.querySelector('.ic').getBoundingClientRect();
+    const onIcon = e.clientX > ic.left - 4 && e.clientX < ic.right + 4 && e.clientY > ic.top - 4 && e.clientY < ic.bottom + 4;
+    if (over.dataset.kind === 'folder' && drag.kind === 'app' && onIcon) {
+      over.classList.add('target'); drag.into = over.dataset.id; drag.last = null; return;
+    }
+    const side = e.clientX < cx ? 'b' : 'a', key = over.dataset.id + side;
+    if (key === drag.last) return;
+    drag.last = key;
+    if (side === 'b') over.before(drag.li); else over.after(drag.li);
+  }
+}, { passive: false });
+window.addEventListener('pointerup', endPress);
+window.addEventListener('pointercancel', endPress);
+async function endPress(e) {
+  if (!press || e.pointerId !== press.id) return;
+  clearTimeout(press.timer);
+  const p = press; press = null;
+  if (drag) {
+    const d = drag; drag = null; d.ghost.remove();
+    if (d.into) {
+      const a = S.apps.find(x => x.id === d.id);
+      a.folderId = d.into; a.order = Date.now(); await put('apps', a);
+      toast(`Moved to ${S.folders.find(f => f.id === d.into).name}`);
+    } else {
+      const ids = [...$('grid').children].map(li => [li.dataset.kind, li.dataset.id]);
+      for (let i = 0; i < ids.length; i++) {
+        const [k, id] = ids[i], o = (k === 'folder' ? S.folders : S.apps).find(x => x.id === id);
+        if (o && o.order !== i) { o.order = i; await put(k === 'folder' ? 'folders' : 'apps', o); }
+      }
+    }
+    render(); return;
+  }
+  if (p.long || e.type === 'pointercancel') return;
+  const { kind, id } = p.li.dataset;
+  if (kind === 'folder') {
+    if (S.arranging) editFolder(id); else openFolder(id);
+  } else {
+    if (S.arranging) editApp(id); else launch(id);
+  }
+}
+$('grid').addEventListener('contextmenu', e => e.preventDefault());
+$('grid').addEventListener('click', e => e.preventDefault());
+$('grid').addEventListener('keydown', e => { // keyboard: Enter opens/edits
+  const li = e.target.closest('.tile');
+  if (li && (e.key === 'Enter' || e.key === ' ')) {
+    e.preventDefault();
+    const { kind, id } = li.dataset;
+    kind === 'folder' ? (S.arranging ? editFolder(id) : openFolder(id)) : (S.arranging ? editApp(id) : launch(id));
+  }
+});
+
+function openFolder(id) { S.folder = id; S.q = ''; $('search').value = ''; history.pushState({ v: 'folder' }, ''); render(); window.scrollTo(0, 0); }
+$('backBtn').onclick = () => history.back();
+$('arrangeBtn').onclick = () => { S.arranging = !S.arranging; render(); };
+$('search').addEventListener('input', e => { S.q = e.target.value.trim(); render(); });
+window.addEventListener('popstate', () => {
+  if (S.open) return closeApp(true);
+  if (closeSheet()) return;
+  if (S.folder) { S.folder = null; render(); }
+});
+
+/* ---------- running an app ---------- */
+// Each app keeps its own saved data (its "localStorage") in the library, so it survives restarts.
+function shim(appId, data, token) {
+  return `<script>(function(){var D=${JSON.stringify(data || {}).replace(/</g, '\\u003c')},T=${JSON.stringify(token)},h=0;
+function save(){clearTimeout(h);h=setTimeout(function(){try{parent.postMessage({applib:'save',token:T,data:D},'*')}catch(e){}},120)}
+function mk(st,p){var api={getItem:function(k){k=String(k);return Object.prototype.hasOwnProperty.call(st,k)?st[k]:null},
+setItem:function(k,v){st[String(k)]=String(v);p()},removeItem:function(k){delete st[String(k)];p()},
+clear:function(){for(var k in st)delete st[k];p()},key:function(i){var k=Object.keys(st);return i<k.length?k[i]:null}};
+return new Proxy(api,{get:function(t,k){if(k==='length')return Object.keys(st).length;if(k in api)return api[k];
+if(typeof k==='string'&&Object.prototype.hasOwnProperty.call(st,k))return st[k]},
+set:function(t,k,v){st[k]=String(v);p();return true},deleteProperty:function(t,k){delete st[k];p();return true},
+has:function(t,k){return k in api||k in st},ownKeys:function(){return Object.keys(st)},
+getOwnPropertyDescriptor:function(t,k){if(Object.prototype.hasOwnProperty.call(st,k))return{value:st[k],enumerable:true,configurable:true,writable:true}}})}
+try{Object.defineProperty(window,'localStorage',{value:mk(D,save),configurable:true})}catch(e){}
+try{Object.defineProperty(window,'sessionStorage',{value:mk({},function(){}),configurable:true})}catch(e){}
+})();<\/script>`;
+}
+function inject(html, s) {
+  if (/<head[^>]*>/i.test(html)) return html.replace(/<head[^>]*>/i, m => m + s);
+  if (/<html[^>]*>/i.test(html)) return html.replace(/<html[^>]*>/i, m => m + '<head>' + s + '</head>');
+  if (/<!doctype[^>]*>/i.test(html)) return html.replace(/<!doctype[^>]*>/i, m => m + s);
+  return s + html;
+}
+let token = '';
+async function launch(id, keepHistory) {
+  const a = S.apps.find(x => x.id === id); if (!a) return;
+  const data = (await get('appdata', id))?.data || {};
+  token = uid();
+  S.open = id;
+  $('appTitle').textContent = a.name;
+  const f = $('frame');
+  f.setAttribute('sandbox', 'allow-scripts allow-forms allow-modals allow-popups allow-popups-to-escape-sandbox allow-pointer-lock allow-downloads');
+  f.setAttribute('allow', 'fullscreen; autoplay; clipboard-write; accelerometer; gyroscope');
+  f.srcdoc = inject(a.html, shim(id, data, token));
+  $('player').classList.remove('hidden', 'full');
+  document.body.style.overflow = 'hidden';
+  if (!keepHistory) history.pushState({ v: 'app' }, '');
+  a.lastOpened = Date.now(); put('apps', a);
+}
+function closeApp(fromPop) {
+  if (!S.open) return;
+  S.open = null; token = '';
+  $('player').classList.add('hidden'); $('exitfull').classList.add('hidden');
+  $('frame').removeAttribute('srcdoc'); $('frame').src = 'about:blank';
+  document.body.style.overflow = '';
+  if (!fromPop) history.back();
+}
+window.addEventListener('message', async e => {
+  const m = e.data;
+  if (!m || m.applib !== 'save' || !S.open || m.token !== token || e.source !== $('frame').contentWindow) return;
+  await put('appdata', { id: S.open, data: m.data, updated: Date.now() });
+});
+$('closeApp').onclick = () => closeApp();
+$('reloadApp').onclick = () => launch(S.open, true);
+$('fullApp').onclick = () => { $('player').classList.add('full'); $('exitfull').classList.remove('hidden'); };
+$('exitfull').onclick = () => { $('player').classList.remove('full'); $('exitfull').classList.add('hidden'); };
+
+/* ---------- sheets ---------- */
+let sheetEl = null;
+function sheet(html, onReady) {
+  closeSheet();
+  const s = document.createElement('div'); s.className = 'scrim';
+  s.innerHTML = `<div class="sheet" role="dialog" aria-modal="true">${html}</div>`;
+  s.addEventListener('pointerdown', e => { if (e.target === s) s.dataset.down = 1; });
+  s.addEventListener('click', e => { if (e.target === s && s.dataset.down) closeSheet(); delete s.dataset.down; });
+  document.body.append(s); sheetEl = s;
+  s.querySelectorAll('[data-close]').forEach(b => b.onclick = closeSheet);
+  onReady?.(s.firstElementChild);
+  s.querySelector('input[type=text],textarea')?.focus({ preventScroll: true });
+  return s.firstElementChild;
+}
+function closeSheet() { if (!sheetEl) return false; sheetEl.remove(); sheetEl = null; return true; }
+document.addEventListener('keydown', e => { if (e.key === 'Escape') { if (!closeSheet() && S.open) closeApp(); } });
+
+function looksEmoji(s) { return /\p{Extended_Pictographic}/u.test(s); }
+function swatches(cur) { return `<div class="sw">${COLORS.map(c => `<button type="button" data-c="${c}" aria-label="Colour ${c}" aria-pressed="${c === cur}" style="background:${c}"></button>`).join('')}</div>`; }
+function wireSwatches(root, on) {
+  root.querySelectorAll('.sw button').forEach(b => b.onclick = () => {
+    root.querySelectorAll('.sw button').forEach(x => x.setAttribute('aria-pressed', x === b)); on(b.dataset.c);
+  });
+}
+function folderOptions(cur) {
+  return `<option value="">Main screen (no folder)</option>${S.folders.sort(byOrder).map(f => `<option value="${esc(f.id)}"${f.id === cur ? ' selected' : ''}>${esc(f.name)}</option>`).join('')}<option value="__new">New folder…</option>`;
+}
+function titleOf(html) {
+  const m = html.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
+  const t = m && m[1].replace(/<[^>]+>/g, '').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&#39;|&apos;/g, "'").replace(/&quot;/g, '"').replace(/\s+/g, ' ').trim();
+  return t || '';
+}
+function cleanCode(txt) { // accept code pasted with ``` fences
+  let t = txt.trim();
+  const f = t.match(/^```[a-zA-Z]*\n([\s\S]*?)\n?```$/);
+  return f ? f[1] : t;
+}
+function isHTML(t) { return /<(html|body|script|div|canvas|style|!doctype|svg|main|h1|p)\b/i.test(t); }
+
+async function addApp({ id, name, html, icon, color, folderId }) {
+  const a = { id: id || uid(), name: name || 'Untitled app', html, icon: icon || '', color: color || COLORS[S.apps.length % COLORS.length],
+    folderId: folderId || null, order: Date.now(), created: Date.now(), updated: Date.now() };
+  await put('apps', a); S.apps.push(a); return a;
+}
+
+/* Add */
+$('addBtn').onclick = () => showAdd('file');
+function showAdd(tab) {
+  const s = sheet(`<h2><span>Add an app</span><button class="btn" data-close>Cancel</button></h2>
+    <div class="tabs" role="tablist"><button role="tab" data-t="file" aria-selected="${tab === 'file'}">From a file</button><button role="tab" data-t="paste" aria-selected="${tab === 'paste'}">Paste code</button></div>
+    <div data-p="file" class="${tab === 'file' ? '' : 'hidden'}">
+      <label>&nbsp;</label>
+      <div class="drop" id="dropZone">Choose one or more <b>.html</b> files Claude made for you${matchMedia('(pointer:fine)').matches ? ', or drop them here' : ''}.<br>
+      <button class="btn pri" id="pickFile">Choose file…</button></div>
+      <p class="note">On iPhone or iPad, first save the file to the Files app (Share › Save to Files), then choose it here.</p>
+    </div>
+    <div data-p="paste" class="${tab === 'paste' ? '' : 'hidden'}">
+      <label for="pName">Name</label><input type="text" id="pName" placeholder="Taken from the code if left blank">
+      <label for="pCode">App code (HTML)</label><textarea id="pCode" placeholder="Paste the whole app here, starting with <!DOCTYPE html>…" spellcheck="false" autocapitalize="off" autocorrect="off"></textarea>
+      <label for="pFolder">Put it in</label><select id="pFolder">${folderOptions(S.folder)}</select>
+      <div class="row" style="margin-top:16px"><button class="btn pri" id="pSave">Add to my apps</button></div>
+    </div>`);
+  s.querySelectorAll('[role=tab]').forEach(b => b.onclick = () => {
+    s.querySelectorAll('[role=tab]').forEach(x => x.setAttribute('aria-selected', x === b));
+    s.querySelectorAll('[data-p]').forEach(p => p.classList.toggle('hidden', p.dataset.p !== b.dataset.t));
+  });
+  s.querySelector('#pickFile').onclick = () => $('fileIn').click();
+  const dz = s.querySelector('#dropZone');
+  dz.addEventListener('dragover', e => { e.preventDefault(); dz.style.borderColor = 'var(--acc)'; });
+  dz.addEventListener('dragleave', () => dz.style.borderColor = '');
+  dz.addEventListener('drop', e => { e.preventDefault(); importFiles(e.dataTransfer.files); });
+  s.querySelector('#pSave').onclick = async () => {
+    const html = cleanCode(s.querySelector('#pCode').value);
+    if (!html) return toast('Paste the app code first');
+    if (!isHTML(html)) return toast('That doesn’t look like an HTML app');
+    let folderId = s.querySelector('#pFolder').value;
+    if (folderId === '__new') folderId = (await newFolder())?.id || null;
+    const a = await addApp({ name: s.querySelector('#pName').value.trim() || titleOf(html), html, folderId });
+    closeSheet(); render(); toast(`Added “${a.name}”`); editApp(a.id, true);
+  };
+}
+$('fileIn').onchange = e => { importFiles(e.target.files); e.target.value = ''; };
+document.addEventListener('dragover', e => { if (e.dataTransfer?.types?.includes('Files')) e.preventDefault(); });
+document.addEventListener('drop', e => { if (e.dataTransfer?.files?.length && !e.target.closest?.('#dropZone')) { e.preventDefault(); importFiles(e.dataTransfer.files); } });
+async function importFiles(files) {
+  let n = 0, last = null;
+  for (const f of files) {
+    const text = await f.text();
+    if (/\.json$/i.test(f.name)) { await restore(text); continue; }
+    if (!isHTML(text)) { toast(`Skipped ${f.name}: not an HTML app`); continue; }
+    last = await addApp({ name: titleOf(text) || f.name.replace(/\.html?$/i, '').replace(/[-_]+/g, ' '), html: text, folderId: S.folder });
+    n++;
+  }
+  closeSheet(); render();
+  if (n === 1) { toast(`Added “${last.name}”`); editApp(last.id, true); }
+  else if (n > 1) toast(`Added ${n} apps`);
+}
+
+/* Edit app */
+function editApp(id, isNew) {
+  const a = S.apps.find(x => x.id === id); if (!a) return;
+  let color = a.color;
+  const s = sheet(`<h2><span>${isNew ? 'Make it yours' : 'Edit app'}</span><button class="btn pri" id="eDone">Done</button></h2>
+    <div class="preview"><span id="ePrev"></span><div style="flex:1"><label for="eName" style="margin-top:0">Name</label><input type="text" id="eName" value="${esc(a.name)}"></div></div>
+    <label for="eIcon">Icon: an emoji or one or two letters</label><input type="text" id="eIcon" value="${esc(a.icon)}" maxlength="8" placeholder="e.g. 🎲 or Ab">
+    <label>Colour</label>${swatches(a.color)}
+    <label for="eFolder">Folder</label><select id="eFolder">${folderOptions(a.folderId)}</select>
+    <label>More</label>
+    <ul class="list">
+      <li><button id="eOpen">Open app</button></li>
+      <li><button id="eReplace">Replace with a new version<small>Choose a newer HTML file. Its saved data is kept.</small></button></li>
+      <li><button id="ePasteNew">Paste a new version</button></li>
+      <li><button id="eExport">Save a copy of this app<small>As an HTML file you can send to someone or keep.</small></button></li>
+      <li><button id="eReset">Clear this app’s saved data</button></li>
+      <li><button id="eDelete" class="danger">Delete app</button></li>
+    </ul>`);
+  const prev = () => s.querySelector('#ePrev').innerHTML = iconHTML({ name: s.querySelector('#eName').value || a.name, icon: s.querySelector('#eIcon').value.trim(), color });
+  prev();
+  s.querySelector('#eName').oninput = prev; s.querySelector('#eIcon').oninput = prev;
+  wireSwatches(s, c => { color = c; prev(); });
+  const save = async () => {
+    a.name = s.querySelector('#eName').value.trim() || a.name;
+    a.icon = s.querySelector('#eIcon').value.trim();
+    a.color = color;
+    let fid = s.querySelector('#eFolder').value;
+    if (fid === '__new') fid = (await newFolder())?.id || a.folderId;
+    if ((fid || null) !== (a.folderId || null)) { a.folderId = fid || null; a.order = Date.now(); }
+    a.updated = Date.now();
+    await put('apps', a); render();
+  };
+  s.querySelector('#eFolder').onchange = async e => { if (e.target.value === '__new') { await save(); editApp(id); } };
+  s.querySelector('#eDone').onclick = async () => { await save(); closeSheet(); };
+  s.querySelector('#eOpen').onclick = async () => { await save(); closeSheet(); launch(id); };
+  s.querySelector('#eReplace').onclick = () => {
+    const inp = document.createElement('input'); inp.type = 'file'; inp.accept = '.html,.htm,text/html';
+    inp.onchange = async () => { const t = await inp.files[0]?.text(); if (t && isHTML(t)) { a.html = t; await save(); toast('Updated to the new version'); } else if (t) toast('That doesn’t look like an HTML app'); };
+    inp.click();
+  };
+  s.querySelector('#ePasteNew').onclick = () => {
+    sheet(`<h2><span>New version of ${esc(a.name)}</span><button class="btn" data-close>Cancel</button></h2>
+      <textarea id="rCode" spellcheck="false" autocapitalize="off" autocorrect="off" placeholder="Paste the whole new code here"></textarea>
+      <div class="row" style="margin-top:14px"><button class="btn pri" id="rSave">Replace</button></div>`, r => {
+      r.querySelector('#rSave').onclick = async () => {
+        const t = cleanCode(r.querySelector('#rCode').value);
+        if (!isHTML(t)) return toast('That doesn’t look like an HTML app');
+        a.html = t; a.updated = Date.now(); await put('apps', a); closeSheet(); toast('Updated to the new version');
+      };
+    });
+  };
+  s.querySelector('#eExport').onclick = () => saveFile(new File([a.html], safeName(a.name) + '.html', { type: 'text/html' }));
+  s.querySelector('#eReset').onclick = async e => {
+    if (e.target.dataset.sure) { await del('appdata', id); toast('Saved data cleared'); e.target.textContent = 'Clear this app’s saved data'; delete e.target.dataset.sure; }
+    else { e.target.dataset.sure = 1; e.target.textContent = 'Tap again to clear it'; }
+  };
+  s.querySelector('#eDelete').onclick = async e => {
+    const b = e.target.closest('button');
+    if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = `Tap again to delete “${a.name}” for good`; return; }
+    await del('apps', id); await del('appdata', id); S.apps = S.apps.filter(x => x.id !== id);
+    closeSheet(); render(); toast('App deleted');
+  };
+}
+
+/* Folders */
+async function newFolder() {
+  return new Promise(res => {
+    let done = false;
+    const s = sheet(`<h2><span>New folder</span><button class="btn" data-close>Cancel</button></h2>
+      <label for="fName">Folder name</label><input type="text" id="fName" placeholder="e.g. Games">
+      <div class="row" style="margin-top:16px"><button class="btn pri" id="fSave">Create folder</button></div>`, sh => {
+      sh.querySelector('[data-close]').onclick = () => { closeSheet(); if (!done) res(null); };
+      const go = async () => {
+        const name = sh.querySelector('#fName').value.trim(); if (!name) return toast('Give the folder a name');
+        const f = { id: uid(), name, order: Date.now(), created: Date.now() };
+        await put('folders', f); S.folders.push(f); done = true; closeSheet(); render(); res(f);
+      };
+      sh.querySelector('#fSave').onclick = go;
+      sh.querySelector('#fName').onkeydown = e => { if (e.key === 'Enter') go(); };
+    });
+  });
+}
+function editFolder(id) {
+  const f = S.folders.find(x => x.id === id); if (!f) return;
+  const n = S.apps.filter(a => a.folderId === id).length;
+  const s = sheet(`<h2><span>Folder</span><button class="btn pri" id="gDone">Done</button></h2>
+    <label for="gName">Name</label><input type="text" id="gName" value="${esc(f.name)}">
+    <ul class="list" style="margin-top:14px">
+      <li><button id="gOpen">Open folder<small>${n} app${n === 1 ? '' : 's'}</small></button></li>
+      <li><button id="gDel" class="danger">Delete folder<small>Its apps move back to the main screen.</small></button></li>
+    </ul>`);
+  const save = async () => { f.name = s.querySelector('#gName').value.trim() || f.name; await put('folders', f); render(); };
+  s.querySelector('#gDone').onclick = async () => { await save(); closeSheet(); };
+  s.querySelector('#gOpen').onclick = async () => { await save(); closeSheet(); openFolder(id); };
+  s.querySelector('#gDel').onclick = async () => {
+    for (const a of S.apps.filter(a => a.folderId === id)) { a.folderId = null; a.order = Date.now(); await put('apps', a); }
+    await del('folders', id); S.folders = S.folders.filter(x => x.id !== id); closeSheet(); render(); toast('Folder deleted');
+  };
+}
+
+/* Menu: backup, restore, help */
+$('menuBtn').onclick = () => {
+  const s = sheet(`<h2><span>My Apps</span><button class="btn" data-close>Close</button></h2>
+    <ul class="list">
+      <li><button id="mFolder">New folder</button></li>
+      <li><button id="mBackup">Back up all apps<small>Saves one file with every app, folder and saved data. Use it to copy your library to another device.</small></button></li>
+      <li><button id="mRestore">Restore from a backup<small>Adds the apps from a backup file. Apps you already have are updated.</small></button></li>
+      <li><button id="mHelp">How to add apps from Claude</button></li>
+    </ul>
+    <p class="note">${S.apps.length} app${S.apps.length === 1 ? '' : 's'} · ${S.folders.length} folder${S.folders.length === 1 ? '' : 's'} · stored on this device only</p>`);
+  s.querySelector('#mFolder').onclick = () => newFolder();
+  s.querySelector('#mBackup').onclick = backup;
+  s.querySelector('#mRestore').onclick = () => $('backupIn').click();
+  s.querySelector('#mHelp').onclick = help;
+};
+$('backupIn').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (f) { await restore(await f.text()); closeSheet(); } };
+
+function safeName(n) { return (n || 'app').replace(/[^\w\- ]+/g, '').trim().replace(/\s+/g, '-').slice(0, 60) || 'app'; }
+async function saveFile(file) {
+  try {
+    if (navigator.canShare?.({ files: [file] }) && matchMedia('(pointer:coarse)').matches) { await navigator.share({ files: [file], title: file.name }); return; }
+  } catch (e) { if (e.name === 'AbortError') return; }
+  const u = URL.createObjectURL(file), a = document.createElement('a');
+  a.href = u; a.download = file.name; document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(u), 4000);
+  toast(`Saved ${file.name}`);
+}
+async function backup() {
+  const data = { format: 'my-apps-backup', version: 1, exported: new Date().toISOString(), folders: await all('folders'), apps: await all('apps'), appdata: await all('appdata') };
+  const d = new Date(), stamp = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  await saveFile(new File([JSON.stringify(data)], `my-apps-backup-${stamp}.json`, { type: 'application/json' }));
+}
+async function restore(text) {
+  let b; try { b = JSON.parse(text); } catch { return toast('That file isn’t a backup'); }
+  if (b?.format !== 'my-apps-backup' || !Array.isArray(b.apps)) return toast('That file isn’t a My Apps backup');
+  for (const f of b.folders || []) if (f && f.id) await put('folders', f);
+  let n = 0;
+  for (const a of b.apps) if (a && a.id && typeof a.html === 'string') { await put('apps', a); n++; }
+  for (const d of b.appdata || []) if (d && d.id) await put('appdata', d);
+  S.apps = await all('apps'); S.folders = await all('folders'); render();
+  toast(`Restored ${n} app${n === 1 ? '' : 's'}`);
+}
+function help() {
+  sheet(`<h2><span>Adding apps from Claude</span><button class="btn" data-close>Close</button></h2>
+  <div class="help">
+    <ol>
+      <li>Ask Claude for an app and add: <code>Make it a single HTML file that works offline.</code></li>
+      <li>Save the file Claude gives you. On iPhone or iPad: Share › <b>Save to Files</b>.</li>
+      <li>Here, tap <b>+ Add</b> › <b>Choose file</b>. Or copy the code and use <b>Paste code</b>.</li>
+      <li>Pick an icon and colour, then tap <b>Done</b>.</li>
+    </ol>
+    <p><b>Arranging:</b> tap Arrange (or press and hold an app). Drag apps to reorder them and drop one on a folder to put it inside. Tap an app while arranging to rename it, change its look or move it.</p>
+    <p><b>Your data:</b> apps and what they save live on this device only, and work without internet. To copy your library to another device, use <b>Back up all apps</b>, send the file (AirDrop works well), then <b>Restore from a backup</b> there. Back up now and then.</p>
+  </div>`);
+}
+
+/* ---------- sample apps on first run ---------- */
+async function seed() {
+  await addApp({ id: 'sample-tally', name: 'Tally', icon: '🔢', color: '#3d7bf2', html: SAMPLE_TALLY });
+  await addApp({ id: 'sample-xo', name: 'Noughts & Crosses', icon: '⭕', color: '#ff5a36', html: SAMPLE_XO });
+}
+const SAMPLE_TALLY = `<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Tally</title>
+<style>body{margin:0;min-height:100vh;display:grid;place-items:center;font-family:-apple-system,system-ui,sans-serif;background:#3d7bf2;color:#fff;text-align:center}
+.n{font-size:120px;font-weight:800;line-height:1}button{font:inherit;font-size:22px;border:0;border-radius:999px;padding:16px 28px;margin:8px;background:#fff;color:#3d7bf2;font-weight:700}
+p{opacity:.85}</style></head><body><div><p>A sample app. Your count is saved, even offline.</p><div class="n" id="n">0</div>
+<button id="m">− 1</button><button id="p">+ 1</button><br><button id="r" style="background:transparent;color:#fff;font-size:16px">Reset</button></div>
+<script>let n=+localStorage.getItem('n')||0;const s=()=>{document.getElementById('n').textContent=n;localStorage.setItem('n',n)};s();
+p.onclick=()=>{n++;s()};m.onclick=()=>{n--;s()};r.onclick=()=>{n=0;s()};<\/script></body></html>`;
+const SAMPLE_XO = `<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Noughts & Crosses</title>
+<style>body{margin:0;min-height:100vh;display:grid;place-items:center;font-family:-apple-system,system-ui,sans-serif;background:#fff4ef;color:#222}
+.b{display:grid;grid-template-columns:repeat(3,min(26vw,110px));gap:8px}.b button{aspect-ratio:1;font-size:min(14vw,60px);font-weight:800;border:0;border-radius:16px;background:#fff;box-shadow:0 2px 8px rgba(0,0,0,.1)}
+.x{color:#ff5a36}.o{color:#3d7bf2}h1{text-align:center;font-size:24px}#again{display:block;margin:18px auto;font-size:18px;border:0;border-radius:999px;padding:12px 24px;background:#222;color:#fff}</style></head>
+<body><div><h1 id="msg">X goes first</h1><div class="b" id="b"></div><button id="again">New game</button></div>
+<script>const W=[[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];let g,t,over;
+function start(){g=Array(9).fill('');t='X';over=false;draw();msg.textContent='X goes first'}
+function draw(){b.innerHTML=g.map((v,i)=>'<button data-i="'+i+'" class="'+v.toLowerCase()+'">'+v+'</button>').join('')}
+b.onclick=e=>{const i=e.target.dataset.i;if(i==null||g[i]||over)return;g[i]=t;draw();
+const w=W.find(l=>l.every(k=>g[k]===t));if(w){msg.textContent=t+' wins!';over=true;return}
+if(g.every(Boolean)){msg.textContent='A draw';over=true;return}t=t==='X'?'O':'X';msg.textContent=t+"'s turn"};
+again.onclick=start;start();<\/script></body></html>`;
+
+/* ---------- go ---------- */
+if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
+navigator.storage?.persist?.().catch(() => {});
+load().catch(err => { $('empty').classList.remove('hidden'); $('empty').innerHTML = '<b>Couldn’t open your library</b>' + esc(err?.message || err); });
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,947 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>My Files</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/favicon-32.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="My Files">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#14171b">
+<style>
+/*
+VOICE: a calm personal shelf for the things Claude makes you: videos, web pages, PDFs.
+IDEA: Files-app familiarity, with big thumbnails and one tap to open.
+COLOUR and TYPE: paper white by day, ink by night; teal accent; Apple system font.
+LAYOUT: header bar + search; grid (or list) of files and folders; full-screen viewer with prev/next.
+*/
+:root{color-scheme:light dark;
+  --bg:light-dark(#f7f7f5,#14171b);--ink:light-dark(#16181b,#f1f2f0);--sub:light-dark(#686b71,#9a9da4);
+  --card:light-dark(#ffffff,#21252b);--line:light-dark(#e3e2de,#2f333a);--acc:#17958a;--acc2:light-dark(#0f7d73,#3cc4b6);--acc-ink:#fff;--danger:#e5483b;
+  --shadow:0 1px 2px rgba(0,0,0,.08),0 6px 18px rgba(0,0,0,.08);
+  --st:env(safe-area-inset-top);--sb:env(safe-area-inset-bottom);--sl:env(safe-area-inset-left);--sr:env(safe-area-inset-right)}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 -apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,sans-serif;
+  -webkit-tap-highlight-color:transparent;overflow-x:clip}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.hidden{display:none!important}
+
+header{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--bg) 88%,transparent);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
+  padding:calc(var(--st) + 10px) calc(var(--sr) + 18px) 10px calc(var(--sl) + 18px);border-bottom:1px solid transparent}
+.bar{display:flex;align-items:center;gap:8px;max-width:1100px;margin:0 auto}
+.bar h1{font-size:30px;line-height:1.05;margin:0;flex:1;letter-spacing:-.02em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.back{border:0;background:none;color:var(--acc2);font-size:17px;padding:10px 6px 10px 0;min-height:44px;white-space:nowrap;max-width:40%;overflow:hidden;text-overflow:ellipsis}
+.btn{border:0;border-radius:999px;min-height:40px;padding:0 16px;background:var(--card);color:var(--ink);box-shadow:var(--shadow);font-weight:600;font-size:15px;white-space:nowrap}
+.btn.pri{background:var(--acc);color:var(--acc-ink)}
+.btn.on{background:var(--ink);color:var(--bg)}
+.btn.danger{color:var(--danger)}
+.btn.icon{width:40px;padding:0;font-size:19px;line-height:1}
+@media (max-width:520px){.bar h1{font-size:24px}.btn{padding:0 12px}.bar{gap:6px}.wide-only{display:none}}
+.tools{max-width:1100px;margin:10px auto 0;display:flex;gap:8px;align-items:center}
+.search{flex:1;border:1px solid var(--line);background:var(--card);border-radius:12px;padding:9px 14px;font-size:16px;min-height:42px}
+.seg{display:flex;background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.seg button,.seg select{border:0;background:none;min-height:40px;padding:0 12px;font-size:15px}
+.seg button.on{background:color-mix(in srgb,var(--acc) 18%,transparent);color:var(--acc2);font-weight:600}
+.seg select{-webkit-appearance:none;appearance:none;padding-right:12px;color:var(--ink)}
+
+main{max-width:1100px;margin:0 auto;padding:14px calc(var(--sr) + 18px) calc(var(--sb) + 90px) calc(var(--sl) + 18px)}
+.hint{color:var(--sub);font-size:14px;margin:0 0 12px;min-height:1em}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:18px 14px;list-style:none;margin:0;padding:0}
+.item{position:relative;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.item>button.face{border:0;padding:0;background:none;display:block;width:100%;text-align:left}
+.thumb{aspect-ratio:4/3;border-radius:14px;background:var(--card);box-shadow:var(--shadow);overflow:hidden;display:grid;place-items:center;position:relative}
+.thumb img{width:100%;height:100%;object-fit:cover;display:block}
+.thumb .glyph{font-size:44px;line-height:1}
+.thumb .kind{position:absolute;left:8px;bottom:8px;background:rgba(0,0,0,.62);color:#fff;font-size:11px;font-weight:700;letter-spacing:.04em;padding:2px 7px;border-radius:6px}
+.thumb .play{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none}
+.thumb .play span{width:44px;height:44px;border-radius:50%;background:rgba(0,0,0,.5);display:grid;place-items:center;color:#fff;font-size:18px;padding-left:3px;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+.thumb .dur{position:absolute;right:8px;bottom:8px;background:rgba(0,0,0,.62);color:#fff;font-size:12px;font-weight:600;padding:1px 6px;border-radius:6px}
+.thumb .prog{position:absolute;left:0;bottom:0;height:4px;background:var(--acc)}
+.thumb.folder{background:color-mix(in srgb,var(--acc) 14%,var(--card))}
+.thumb.folder .glyph{font-size:56px}
+.name{font-size:14px;font-weight:600;margin-top:7px;line-height:1.25;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;word-break:break-word}
+.meta{font-size:12px;color:var(--sub);margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.more{position:absolute;top:6px;right:6px;width:34px;height:34px;border-radius:50%;border:0;padding:0;background:rgba(0,0,0,.45);color:#fff;font-size:22px;font-weight:700;line-height:1;
+  backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);display:grid;place-items:center}
+.check{position:absolute;top:8px;right:8px;width:28px;height:28px;border-radius:50%;border:2px solid #fff;background:rgba(0,0,0,.3);display:none;place-items:center;color:#fff;font-size:15px;font-weight:700;pointer-events:none}
+.selecting .check{display:grid}.selecting .more{display:none}
+.item.sel .check{background:var(--acc);border-color:var(--acc)}
+.item.sel .thumb{outline:3px solid var(--acc);outline-offset:2px}
+.item.drop .thumb{outline:3px dashed var(--acc);outline-offset:2px}
+
+/* list view */
+.grid.list{grid-template-columns:1fr;gap:0}
+.grid.list .item{border-bottom:1px solid var(--line)}
+.grid.list .face{display:flex!important;align-items:center;gap:12px;padding:8px 44px 8px 0}
+.grid.list .thumb{width:64px;flex:none;border-radius:10px;box-shadow:none;border:1px solid var(--line)}
+.grid.list .thumb .glyph{font-size:28px}.grid.list .thumb .kind,.grid.list .thumb .dur,.grid.list .thumb .play{display:none}
+.grid.list .name{margin-top:0;-webkit-line-clamp:1}
+.grid.list .more{top:50%;transform:translateY(-50%);right:0;background:none;color:var(--sub)}
+.grid.list .check{top:50%;transform:translateY(-50%);right:4px;border-color:var(--sub)}
+
+.empty{text-align:center;padding:50px 20px;color:var(--sub);max-width:520px;margin:0 auto}
+.empty .big{font-size:64px;line-height:1;margin-bottom:10px}
+.empty h2{color:var(--ink);margin:0 0 6px;font-size:22px}
+.empty p{margin:6px 0 18px}
+.foot{color:var(--sub);font-size:13px;text-align:center;margin-top:34px}
+.foot button{border:0;background:none;color:var(--acc2);font-size:13px;padding:6px}
+
+.selbar{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(var(--sb) + 16px);z-index:8;display:flex;gap:8px;background:var(--card);padding:8px;border-radius:999px;box-shadow:0 8px 30px rgba(0,0,0,.25);max-width:calc(100vw - 24px);overflow-x:auto}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(var(--sb) + 20px);z-index:30;background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:999px;font-size:15px;font-weight:600;box-shadow:var(--shadow);max-width:calc(100vw - 30px);text-align:center}
+.dropzone{position:fixed;inset:0;z-index:40;background:color-mix(in srgb,var(--acc) 30%,transparent);display:grid;place-items:center;font-size:26px;font-weight:700;color:#fff;pointer-events:none;text-shadow:0 2px 8px rgba(0,0,0,.4)}
+
+/* sheets */
+.scrim{position:fixed;inset:0;z-index:20;background:rgba(0,0,0,.42);display:flex;align-items:flex-end;justify-content:center;animation:fade .15s}
+@media (min-width:700px){.scrim{align-items:center}}
+.sheet{background:var(--bg);width:100%;max-width:520px;border-radius:20px 20px 0 0;padding:18px 18px calc(var(--sb) + 18px);max-height:86vh;overflow:auto;animation:up .2s}
+@media (min-width:700px){.sheet{border-radius:20px;padding-bottom:18px}}
+.sheet h3{margin:0 0 4px;font-size:20px}.sheet .sub{color:var(--sub);font-size:14px;margin:0 0 14px;word-break:break-word}
+.sheet input[type=text],.sheet input[type=password]{width:100%;border:1px solid var(--line);background:var(--card);border-radius:12px;padding:11px 14px;font-size:16px}
+.sheet .row{display:flex;gap:10px;justify-content:flex-end;margin-top:16px;flex-wrap:wrap}
+.menu{display:flex;flex-direction:column;gap:2px;margin-top:6px}
+.menu button{border:0;background:var(--card);text-align:left;padding:14px 16px;font-size:17px;display:flex;gap:12px;align-items:center}
+.menu button:first-child{border-radius:14px 14px 0 0}.menu button:last-child{border-radius:0 0 14px 14px}.menu button:only-child{border-radius:14px}
+.menu button.danger{color:var(--danger)}
+.menu button[disabled]{opacity:.45}
+.tree button{padding:12px 14px;font-size:16px}
+.info{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;font-size:15px}.info dt{color:var(--sub)}.info dd{margin:0;word-break:break-word}
+.steps{margin:8px 0 0;padding-left:22px}.steps li{margin:6px 0}
+@keyframes fade{from{opacity:0}}@keyframes up{from{transform:translateY(30px);opacity:.5}}
+
+/* viewer */
+.viewer{position:fixed;inset:0;z-index:15;background:#0d0f12;color:#f1f2f0;display:flex;flex-direction:column}
+.viewer.light{background:var(--bg);color:var(--ink)}
+.vbar{display:flex;align-items:center;gap:6px;padding:calc(var(--st) + 6px) calc(var(--sr) + 10px) 6px calc(var(--sl) + 10px);background:rgba(20,22,26,.92);color:#f1f2f0;z-index:2}
+.vbar .title{flex:1;font-weight:600;font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 6px}
+.vbar .sub{color:#a6a9b0;font-weight:500;font-size:13px;margin-left:6px}
+.vb{border:0;background:rgba(255,255,255,.12);color:#fff;border-radius:999px;min-height:38px;min-width:38px;padding:0 12px;font-size:15px;font-weight:600;white-space:nowrap}
+.vb.txt{background:none;color:#5fd6c8;font-size:17px;padding:0 6px}
+.stage{flex:1;overflow:auto;position:relative;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
+.stage.center{display:grid;place-items:center}
+.stage video{width:100%;height:100%;object-fit:contain;background:#000;display:block}
+.stage audio{width:min(560px,90vw)}
+.stage iframe{border:0;width:100%;height:100%;display:block;background:#fff}
+.stage .imgwrap{min-width:100%;min-height:100%;display:grid;place-items:center}
+.stage .imgwrap img{display:block;max-width:none;user-select:none;-webkit-user-select:none}
+.pages{display:flex;flex-direction:column;align-items:center;gap:12px;padding:12px 0 40px;transform-origin:0 0}
+.page{background:#fff;box-shadow:0 2px 10px rgba(0,0,0,.4);position:relative;flex:none}
+.page canvas{width:100%;height:100%;display:block}
+.page .pn{position:absolute;left:50%;bottom:-2px;transform:translate(-50%,100%);font-size:11px;color:#8a8d94}
+.textview{white-space:pre-wrap;word-break:break-word;font:15px/1.55 ui-monospace,"SF Mono",Menlo,monospace;padding:18px calc(var(--sr) + 18px) 60px calc(var(--sl) + 18px);margin:0;color:var(--ink)}
+.tablewrap{padding:12px}
+.tablewrap table{border-collapse:collapse;font-size:14px;background:var(--card);color:var(--ink)}
+.tablewrap td,.tablewrap th{border:1px solid var(--line);padding:5px 9px;white-space:nowrap;max-width:360px;overflow:hidden;text-overflow:ellipsis}
+.tablewrap th{background:color-mix(in srgb,var(--acc) 12%,var(--card));position:sticky;top:0}
+.nope{text-align:center;padding:30px;max-width:460px}
+.nope .big{font-size:60px}
+.nav{position:absolute;top:50%;transform:translateY(-50%);z-index:3;width:46px;height:46px;border-radius:50%;border:0;background:rgba(0,0,0,.45);color:#fff;font-size:22px;
+  backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);opacity:.85}
+.nav.prev{left:calc(var(--sl) + 10px)}.nav.next{right:calc(var(--sr) + 10px)}
+.viewer .full-exit{position:absolute;top:calc(var(--st) + 10px);right:calc(var(--sr) + 10px);z-index:4}
+.viewer.full .vbar,.viewer.full .nav{display:none}
+.spinner{width:36px;height:36px;border-radius:50%;border:3px solid rgba(255,255,255,.2);border-top-color:#5fd6c8;animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+</style>
+</head>
+<body>
+<header>
+  <div class="bar">
+    <button class="back hidden" id="backBtn">‹ My Files</button>
+    <h1 id="title">My Files</h1>
+    <button class="btn wide-only" id="selectBtn">Select</button>
+    <button class="btn icon" id="folderBtn" title="New folder" aria-label="New folder">📁</button>
+    <button class="btn pri" id="importBtn">＋ Add files</button>
+  </div>
+  <div class="tools">
+    <input class="search" id="search" type="search" placeholder="Search all files" autocomplete="off" aria-label="Search all files">
+    <div class="seg">
+      <select id="sortSel" aria-label="Sort">
+        <option value="added">Newest</option>
+        <option value="name">Name</option>
+        <option value="kind">Kind</option>
+        <option value="size">Size</option>
+      </select>
+    </div>
+    <div class="seg" role="group" aria-label="View">
+      <button id="gridBtn" title="Big tiles" aria-label="Big tiles">▦</button>
+      <button id="listBtn" title="List" aria-label="List">☰</button>
+    </div>
+  </div>
+</header>
+
+<main>
+  <p class="hint" id="hint"></p>
+  <ul class="grid" id="grid"></ul>
+  <div class="empty hidden" id="empty">
+    <div class="big">🎬</div>
+    <h2>Nothing here yet</h2>
+    <p>Add the videos, web pages (HTML), PDFs and photos you want to keep. They stay on this iPad and open even without internet.</p>
+    <button class="btn pri" id="emptyImport">＋ Add files</button>
+  </div>
+  <div class="foot"><span id="storage"></span><br><button id="installHelp">How to put this on an iPad</button></div>
+</main>
+
+<div class="selbar hidden" id="selbar">
+  <button class="btn" id="selAll">Select all</button>
+  <button class="btn" id="selMove">Move</button>
+  <button class="btn" id="selShare">Share</button>
+  <button class="btn danger" id="selDelete">Delete</button>
+  <button class="btn pri" id="selDone">Done</button>
+</div>
+
+<input type="file" id="picker" multiple hidden>
+
+<div class="viewer hidden" id="viewer" role="dialog" aria-modal="true" aria-labelledby="vTitle">
+  <div class="vbar">
+    <button class="vb txt" id="vClose">‹ Back</button>
+    <div class="title"><span id="vTitle"></span><span class="sub" id="vSub"></span></div>
+    <button class="vb hidden" id="vOut" aria-label="Smaller">−</button>
+    <button class="vb hidden" id="vIn" aria-label="Bigger">＋</button>
+    <button class="vb hidden" id="vFull" title="Full screen">⤢</button>
+    <button class="vb hidden" id="vReload" title="Start again" aria-label="Start again">↻</button>
+    <button class="vb" id="vShare">Share</button>
+    <button class="vb" id="vMore" aria-label="More">⋯</button>
+  </div>
+  <div class="stage" id="stage"></div>
+  <button class="nav prev hidden" id="vPrev" aria-label="Previous file">‹</button>
+  <button class="nav next hidden" id="vNext" aria-label="Next file">›</button>
+  <button class="vb full-exit hidden" id="vExitFull">Exit full screen</button>
+</div>
+
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 9);
+
+/* ---------- storage (IndexedDB) ---------- */
+// items: {id, type:'file'|'folder', name, parent, mime, kind, size, added, pos, dur}
+// blobs: the file contents; thumbs: small pictures; appdata: saved data for web pages
+let dbp;
+function db() {
+  return dbp ||= new Promise((res, rej) => {
+    const r = indexedDB.open('myfiles', 1);
+    r.onupgradeneeded = () => {
+      const d = r.result;
+      for (const s of ['items', 'blobs', 'thumbs', 'appdata']) if (!d.objectStoreNames.contains(s)) d.createObjectStore(s, { keyPath: 'id' });
+    };
+    r.onsuccess = () => res(r.result);
+    r.onerror = () => rej(r.error);
+  });
+}
+async function tx(store, mode, fn) {
+  const d = await db();
+  return new Promise((res, rej) => {
+    const t = d.transaction(store, mode); const s = t.objectStore(store);
+    const out = fn(s);
+    t.oncomplete = () => res(out && 'result' in out ? out.result : out);
+    t.onerror = () => rej(t.error); t.onabort = () => rej(t.error);
+  });
+}
+const get = (s, id) => tx(s, 'readonly', st => st.get(id));
+const put = (s, v) => tx(s, 'readwrite', st => st.put(v));
+const del = (s, id) => tx(s, 'readwrite', st => st.delete(id));
+const all = s => tx(s, 'readonly', st => st.getAll());
+
+/* ---------- kinds of files ---------- */
+const EXT = {
+  video: 'mp4 m4v mov webm 3gp',
+  audio: 'mp3 m4a aac wav aif aiff caf flac ogg opus',
+  image: 'jpg jpeg png gif webp heic heif bmp tif tiff avif svg',
+  pdf: 'pdf',
+  html: 'html htm xhtml',
+  table: 'csv tsv',
+  text: 'txt md markdown json js mjs css xml log srt vtt yaml yml ini py rb sh tex',
+};
+const KIND = {};
+for (const [k, v] of Object.entries(EXT)) for (const e of v.split(' ')) KIND[e] = k;
+const LABEL = { video: 'Video', audio: 'Audio', image: 'Photo', pdf: 'PDF', html: 'Web page', table: 'Table', text: 'Text', other: 'File' };
+const GLYPH = { video: '🎬', audio: '🎵', image: '🖼️', pdf: '📕', html: '🌐', table: '📊', text: '📝', other: '📄', folder: '📁' };
+const MIME = { mp4: 'video/mp4', m4v: 'video/mp4', mov: 'video/quicktime', webm: 'video/webm', mp3: 'audio/mpeg', m4a: 'audio/mp4', wav: 'audio/wav', pdf: 'application/pdf',
+  html: 'text/html', htm: 'text/html', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp', heic: 'image/heic', svg: 'image/svg+xml',
+  csv: 'text/csv', txt: 'text/plain', json: 'application/json', md: 'text/markdown' };
+const ext = n => (String(n).match(/\.([a-z0-9]+)$/i)?.[1] || '').toLowerCase();
+function kindOf(name, mime) {
+  const k = KIND[ext(name)]; if (k) return k;
+  mime = mime || '';
+  if (mime.startsWith('video/')) return 'video';
+  if (mime.startsWith('audio/')) return 'audio';
+  if (mime.startsWith('image/')) return 'image';
+  if (mime === 'application/pdf') return 'pdf';
+  if (mime === 'text/html') return 'html';
+  if (mime.startsWith('text/')) return 'text';
+  return 'other';
+}
+const fmtSize = b => b == null ? '' : b < 1024 ? b + ' B' : b < 1048576 ? (b / 1024).toFixed(0) + ' KB' : b < 1073741824 ? (b / 1048576).toFixed(1) + ' MB' : (b / 1073741824).toFixed(2) + ' GB';
+const fmtTime = s => { s = Math.round(s || 0); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = String(s % 60).padStart(2, '0'); return h ? `${h}:${String(m).padStart(2, '0')}:${x}` : `${m}:${x}`; };
+const fmtDate = t => new Date(t).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
+
+/* ---------- state ---------- */
+const S = {
+  items: [], folder: 'root', q: '', sel: null, view: localStorage.getItem('mf.view') || 'grid', sort: localStorage.getItem('mf.sort') || 'added',
+  thumbs: new Map(), // id -> object URL
+};
+const byId = id => S.items.find(i => i.id === id);
+const childrenOf = id => S.items.filter(i => i.parent === id);
+function pathOf(id) { const p = []; let x = byId(id); while (x) { p.unshift(x); x = byId(x.parent); } return p; }
+function descendants(id) { const out = []; const walk = p => childrenOf(p).forEach(c => { out.push(c); if (c.type === 'folder') walk(c.id); }); walk(id); return out; }
+function sorted(list) {
+  const by = {
+    name: (a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' }),
+    added: (a, b) => b.added - a.added,
+    size: (a, b) => (b.size || 0) - (a.size || 0),
+    kind: (a, b) => (a.kind || '').localeCompare(b.kind || '') || a.name.localeCompare(b.name, undefined, { numeric: true }),
+  }[S.sort];
+  return [...list].sort((a, b) => (a.type === 'folder') === (b.type === 'folder') ? by(a, b) : a.type === 'folder' ? -1 : 1);
+}
+function visible() {
+  if (S.q) { const q = S.q.toLowerCase(); return sorted(S.items.filter(i => i.name.toLowerCase().includes(q))); }
+  return sorted(childrenOf(S.folder));
+}
+
+/* ---------- drawing the list ---------- */
+function render() {
+  const inFolder = S.folder !== 'root';
+  const f = byId(S.folder);
+  $('title').textContent = S.q ? 'Search' : inFolder ? f.name : 'My Files';
+  const parent = inFolder ? byId(f.parent) : null;
+  $('backBtn').textContent = '‹ ' + (parent ? parent.name : 'My Files');
+  $('backBtn').classList.toggle('hidden', !inFolder || !!S.q);
+  $('gridBtn').classList.toggle('on', S.view === 'grid'); $('listBtn').classList.toggle('on', S.view === 'list');
+  $('sortSel').value = S.sort;
+  $('selectBtn').classList.toggle('on', !!S.sel); $('selectBtn').textContent = S.sel ? 'Cancel' : 'Select';
+  $('selbar').classList.toggle('hidden', !S.sel);
+
+  const list = visible();
+  const g = $('grid');
+  g.className = 'grid' + (S.view === 'list' ? ' list' : '') + (S.sel ? ' selecting' : '');
+  g.innerHTML = list.map(tileHTML).join('');
+  const nothing = !list.length;
+  $('empty').classList.toggle('hidden', !nothing || !!S.q);
+  $('hint').textContent = S.q ? (nothing ? 'No files match.' : `${list.length} found`) :
+    nothing ? '' : (S.sel ? `${S.sel.size} selected` : countText(list));
+  updateStorage();
+}
+function countText(list) {
+  const nf = list.filter(i => i.type === 'folder').length, n = list.length - nf;
+  return [nf && `${nf} folder${nf > 1 ? 's' : ''}`, n && `${n} file${n > 1 ? 's' : ''}`].filter(Boolean).join(', ') + '. Press and hold a file for options.';
+}
+function tileHTML(i) {
+  const sel = S.sel?.has(i.id) ? ' sel' : '';
+  let thumb, meta;
+  if (i.type === 'folder') {
+    const n = childrenOf(i.id).length;
+    thumb = `<div class="thumb folder"><span class="glyph">📁</span></div>`;
+    meta = n ? `${n} item${n > 1 ? 's' : ''}` : 'Empty';
+  } else {
+    const t = S.thumbs.get(i.id);
+    const pic = t ? `<img src="${t}" alt="" loading="lazy">` : `<span class="glyph">${GLYPH[i.kind]}</span>`;
+    const play = i.kind === 'video' ? `<div class="play"><span>▶</span></div>` : '';
+    const dur = i.dur ? `<span class="dur">${fmtTime(i.dur)}</span>` : `<span class="kind">${esc((ext(i.name) || LABEL[i.kind]).toUpperCase())}</span>`;
+    const prog = i.kind === 'video' && i.pos > 5 && i.dur ? `<span class="prog" style="width:${Math.min(100, i.pos / i.dur * 100).toFixed(1)}%"></span>` : '';
+    thumb = `<div class="thumb">${pic}${play}${dur}${prog}</div>`;
+    meta = `${LABEL[i.kind]} · ${fmtSize(i.size)}`;
+  }
+  if (S.q) { const p = pathOf(i.parent).map(x => x.name).join(' › '); meta += ' · in ' + (p || 'My Files'); }
+  return `<li class="item${sel}" data-id="${i.id}" draggable="${!S.sel}">
+    <button class="face" aria-label="${esc(i.name)}">${thumb}<div><div class="name">${esc(i.name)}</div><div class="meta">${esc(meta)}</div></div></button>
+    <button class="more" aria-label="Options for ${esc(i.name)}">⋯</button><span class="check">✓</span></li>`;
+}
+async function updateStorage() {
+  const files = S.items.filter(i => i.type === 'file');
+  let t = `${files.length} file${files.length === 1 ? '' : 's'} · ${fmtSize(files.reduce((a, b) => a + (b.size || 0), 0))}`;
+  try { const e = await navigator.storage?.estimate?.(); if (e?.quota) t += ` · room for about ${fmtSize(Math.max(0, e.quota - e.usage))} more`; } catch {}
+  $('storage').textContent = t;
+}
+
+/* ---------- tapping things ---------- */
+let pressTimer = 0, pressed = false;
+$('grid').addEventListener('pointerdown', e => {
+  const li = e.target.closest('.item'); if (!li || S.sel || e.target.closest('.more')) return;
+  pressed = false; clearTimeout(pressTimer);
+  const x = e.clientX, y = e.clientY;
+  const cancel = ev => { if (!ev || Math.hypot(ev.clientX - x, ev.clientY - y) > 10) { clearTimeout(pressTimer); off(); } };
+  const off = () => { removeEventListener('pointermove', cancel); removeEventListener('pointerup', up); removeEventListener('pointercancel', up); };
+  const up = () => { clearTimeout(pressTimer); off(); };
+  addEventListener('pointermove', cancel); addEventListener('pointerup', up); addEventListener('pointercancel', up);
+  pressTimer = setTimeout(() => { pressed = true; off(); navigator.vibrate?.(10); itemMenu(li.dataset.id); }, 520);
+});
+$('grid').addEventListener('contextmenu', e => { const li = e.target.closest('.item'); if (li) { e.preventDefault(); if (!pressed && !S.sel) itemMenu(li.dataset.id); } });
+$('grid').addEventListener('click', e => {
+  const li = e.target.closest('.item'); if (!li) return;
+  if (pressed) { pressed = false; return; }
+  const id = li.dataset.id;
+  if (e.target.closest('.more')) return itemMenu(id);
+  if (S.sel) { S.sel.has(id) ? S.sel.delete(id) : S.sel.add(id); return render(); }
+  const it = byId(id);
+  it.type === 'folder' ? openFolder(id) : openFile(id);
+});
+function openFolder(id) { S.folder = id; S.q = ''; $('search').value = ''; history.pushState({ v: 'folder', id }, ''); render(); scrollTo(0, 0); }
+$('backBtn').onclick = () => history.back();
+$('search').addEventListener('input', e => { S.q = e.target.value.trim(); render(); });
+$('sortSel').onchange = e => { S.sort = e.target.value; localStorage.setItem('mf.sort', S.sort); render(); };
+$('gridBtn').onclick = () => { S.view = 'grid'; localStorage.setItem('mf.view', 'grid'); render(); };
+$('listBtn').onclick = () => { S.view = 'list'; localStorage.setItem('mf.view', 'list'); render(); };
+$('selectBtn').onclick = () => { S.sel = S.sel ? null : new Set(); render(); };
+$('selDone').onclick = () => { S.sel = null; render(); };
+$('selAll').onclick = () => { const v = visible(); S.sel = S.sel.size === v.length ? new Set() : new Set(v.map(i => i.id)); render(); };
+$('selDelete').onclick = () => S.sel.size && removeItems([...S.sel]);
+$('selMove').onclick = () => S.sel.size && moveItems([...S.sel]);
+$('selShare').onclick = () => { const f = [...S.sel].map(byId).filter(i => i.type === 'file'); f.length ? shareFiles(f) : toast('Pick some files to share'); };
+window.addEventListener('popstate', e => {
+  if (closeSheet()) { history.pushState(e.state, ''); return; }
+  if (V.item) return closeViewer(true);
+  const id = e.state?.id;
+  S.folder = id && byId(id) ? id : (S.folder !== 'root' ? (byId(S.folder)?.parent || 'root') : 'root');
+  if (!e.state) S.folder = 'root';
+  render();
+});
+
+/* ---------- adding files ---------- */
+$('importBtn').onclick = $('emptyImport').onclick = () => $('picker').click();
+$('picker').onchange = async e => { const f = [...e.target.files]; e.target.value = ''; if (f.length) await addFiles(f); };
+async function addFiles(files, parent = S.folder) {
+  if (S.q) parent = 'root';
+  navigator.storage?.persist?.().catch(() => {});
+  let done = 0; const added = [];
+  for (const file of files) {
+    toast(files.length > 1 ? `Adding ${done + 1} of ${files.length}…` : `Adding ${file.name}…`, 60000);
+    const it = { id: uid(), type: 'file', name: file.name || 'Untitled', parent, mime: file.type || MIME[ext(file.name)] || '', size: file.size, added: Date.now() + done, pos: 0 };
+    it.kind = kindOf(it.name, it.mime);
+    try {
+      // Read the whole file first: on iPad a picked file can stop being readable later.
+      const blob = new Blob([await file.arrayBuffer()], { type: it.mime });
+      await put('blobs', { id: it.id, blob });
+      await put('items', it);
+      S.items.push(it); added.push({ it, blob }); done++;
+    } catch (err) {
+      console.error(err);
+      toast(`Couldn't add ${file.name}. The iPad may be out of space.`, 5000); return render();
+    }
+  }
+  toast(done === 1 ? 'Added 1 file' : `Added ${done} files`);
+  render();
+  for (const { it, blob } of added) await makeThumb(it, blob).catch(err => console.warn('thumb', err));
+}
+// Drag files onto the window (works on iPad with Split View and on a Mac)
+let dragDepth = 0;
+addEventListener('dragenter', e => { if ([...(e.dataTransfer?.types || [])].includes('Files')) { dragDepth++; $('dz')?.remove(); document.body.insertAdjacentHTML('beforeend', '<div class="dropzone" id="dz">Drop to add</div>'); } });
+addEventListener('dragleave', () => { if (--dragDepth <= 0) { dragDepth = 0; $('dz')?.remove(); } });
+addEventListener('dragover', e => { if ([...(e.dataTransfer?.types || [])].includes('Files')) e.preventDefault(); });
+addEventListener('drop', e => {
+  dragDepth = 0; $('dz')?.remove();
+  const f = [...(e.dataTransfer?.files || [])]; if (!f.length) return;
+  e.preventDefault(); const li = e.target.closest?.('.item'); const t = li && byId(li.dataset.id);
+  addFiles(f, t?.type === 'folder' ? t.id : S.folder);
+});
+// Drag a tile onto a folder tile to move it (mouse / trackpad)
+$('grid').addEventListener('dragstart', e => { const li = e.target.closest('.item'); if (li) e.dataTransfer.setData('text/x-myfiles', li.dataset.id); });
+$('grid').addEventListener('dragover', e => { const li = e.target.closest('.item'); if (li && byId(li.dataset.id)?.type === 'folder' && e.dataTransfer.types.includes('text/x-myfiles')) { e.preventDefault(); li.classList.add('drop'); } });
+$('grid').addEventListener('dragleave', e => e.target.closest('.item')?.classList.remove('drop'));
+$('grid').addEventListener('drop', async e => {
+  const id = e.dataTransfer.getData('text/x-myfiles'); const li = e.target.closest('.item'); if (!id || !li) return;
+  e.preventDefault(); e.stopPropagation(); li.classList.remove('drop');
+  const to = li.dataset.id; if (to === id || descendants(id).some(d => d.id === to)) return;
+  const it = byId(id); it.parent = to; await put('items', it); render();
+});
+
+/* ---------- small pictures ---------- */
+async function makeThumb(it, blob) {
+  let canvas;
+  if (it.kind === 'image') {
+    const url = URL.createObjectURL(blob);
+    try { const img = await loadImg(url); canvas = fit(img, img.naturalWidth, img.naturalHeight); } finally { URL.revokeObjectURL(url); }
+  } else if (it.kind === 'video') {
+    canvas = await videoFrame(it, blob);
+  } else if (it.kind === 'pdf') {
+    const pdfjs = await loadPdfjs();
+    const task = pdfjs.getDocument(pdfOpts(await blob.arrayBuffer()));
+    const doc = await task.promise;
+    try {
+      const page = await doc.getPage(1); const v1 = page.getViewport({ scale: 1 });
+      const vp = page.getViewport({ scale: 480 / v1.width });
+      canvas = document.createElement('canvas'); canvas.width = vp.width; canvas.height = vp.height;
+      const ctx = canvas.getContext('2d'); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, canvas.width, canvas.height);
+      await page.render({ canvasContext: ctx, viewport: vp }).promise;
+      it.pages = doc.numPages;
+    } finally { task.destroy(); }
+  } else if (it.kind === 'html') {
+    const title = (await blob.slice(0, 200000).text()).match(/<title[^>]*>([^<]{1,120})<\/title>/i)?.[1]?.trim();
+    if (title) { it.title = title; }
+  }
+  if (canvas) {
+    const tb = await new Promise(r => canvas.toBlob(r, 'image/jpeg', 0.8));
+    if (tb) { await put('thumbs', { id: it.id, blob: tb }); S.thumbs.set(it.id, URL.createObjectURL(tb)); }
+  }
+  await put('items', it); render();
+}
+function loadImg(src) { return new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = src; }); }
+function fit(src, w, h, max = 480) {
+  const s = Math.min(1, max / Math.max(w, h)); const c = document.createElement('canvas');
+  c.width = Math.max(1, Math.round(w * s)); c.height = Math.max(1, Math.round(h * s));
+  c.getContext('2d').drawImage(src, 0, 0, c.width, c.height); return c;
+}
+function videoFrame(it, blob) {
+  return new Promise((res, rej) => {
+    const v = document.createElement('video'); const url = URL.createObjectURL(blob);
+    v.muted = true; v.playsInline = true; v.preload = 'auto'; v.src = url;
+    const done = (x, err) => { clearTimeout(t); URL.revokeObjectURL(url); v.removeAttribute('src'); v.load(); err ? rej(err) : res(x); };
+    const t = setTimeout(() => done(null), 15000);
+    v.onloadedmetadata = () => { it.dur = isFinite(v.duration) ? v.duration : 0; v.currentTime = Math.min(1, (v.duration || 2) / 3); };
+    v.onseeked = () => { try { done(v.videoWidth ? fit(v, v.videoWidth, v.videoHeight) : null); } catch (e) { done(null, e); } };
+    v.onerror = () => done(null);
+  });
+}
+
+/* ---------- PDF reader (PDF.js, kept inside the app so it works offline) ---------- */
+let pdfjsP;
+function loadPdfjs() {
+  return pdfjsP ||= import('./lib/pdfjs/pdf.min.mjs').then(m => { m.GlobalWorkerOptions.workerSrc = new URL('lib/pdfjs/pdf.worker.min.mjs', location.href).href; return m; });
+}
+function pdfOpts(data) {
+  const base = new URL('lib/pdfjs/', location.href).href;
+  return { data, cMapUrl: base + 'cmaps/', cMapPacked: true, standardFontDataUrl: base + 'standard_fonts/', wasmUrl: base + 'wasm/', isEvalSupported: false };
+}
+
+/* ---------- web pages: their saved data ---------- */
+// Pages run in a safe box; their "localStorage" is kept per file so games and trackers remember things.
+function shim(data, token) {
+  return `<script>(function(){var D=${JSON.stringify(data || {}).replace(/</g, '\\u003c')},T=${JSON.stringify(token)},h=0;
+function save(){clearTimeout(h);h=setTimeout(function(){try{parent.postMessage({myfiles:'save',token:T,data:D},'*')}catch(e){}},120)}
+function mk(st,p){var api={getItem:function(k){k=String(k);return Object.prototype.hasOwnProperty.call(st,k)?st[k]:null},
+setItem:function(k,v){st[String(k)]=String(v);p()},removeItem:function(k){delete st[String(k)];p()},
+clear:function(){for(var k in st)delete st[k];p()},key:function(i){var k=Object.keys(st);return i<k.length?k[i]:null}};
+return new Proxy(api,{get:function(t,k){if(k==='length')return Object.keys(st).length;if(k in api)return api[k];
+if(typeof k==='string'&&Object.prototype.hasOwnProperty.call(st,k))return st[k]},
+set:function(t,k,v){st[k]=String(v);p();return true},deleteProperty:function(t,k){delete st[k];p();return true},
+has:function(t,k){return k in api||k in st},ownKeys:function(){return Object.keys(st)},
+getOwnPropertyDescriptor:function(t,k){if(Object.prototype.hasOwnProperty.call(st,k))return{value:st[k],enumerable:true,configurable:true,writable:true}}})}
+try{Object.defineProperty(window,'localStorage',{value:mk(D,save),configurable:true})}catch(e){}
+try{Object.defineProperty(window,'sessionStorage',{value:mk({},function(){}),configurable:true})}catch(e){}
+})();<\/script>`;
+}
+function inject(html, s) {
+  if (/<head[^>]*>/i.test(html)) return html.replace(/<head[^>]*>/i, m => m + s);
+  if (/<html[^>]*>/i.test(html)) return html.replace(/<html[^>]*>/i, m => m + '<head>' + s + '</head>');
+  if (/<!doctype[^>]*>/i.test(html)) return html.replace(/<!doctype[^>]*>/i, m => m + s);
+  return s + html;
+}
+window.addEventListener('message', async e => {
+  const m = e.data;
+  if (!m || m.myfiles !== 'save' || !V.item || m.token !== V.token || e.source !== V.frame?.contentWindow) return;
+  await put('appdata', { id: V.item.id, data: m.data, updated: Date.now() });
+});
+
+/* ---------- the viewer ---------- */
+const V = { item: null, url: null, zoom: 1, token: '', frame: null, cleanup: [] };
+async function openFile(id, replace) {
+  const it = byId(id); if (!it) return;
+  const rec = await get('blobs', id);
+  if (!rec) return toast('This file is missing. Try adding it again.', 4000);
+  teardown();
+  V.item = it; V.zoom = 1;
+  const blob = rec.blob;
+  $('viewer').classList.remove('hidden', 'full', 'light'); document.body.style.overflow = 'hidden';
+  $('vTitle').textContent = it.name; $('vSub').textContent = '';
+  for (const b of ['vOut', 'vIn', 'vFull', 'vReload', 'vExitFull']) $(b).classList.add('hidden');
+  const st = $('stage'); st.className = 'stage'; st.innerHTML = '';
+  if (replace) history.replaceState({ v: 'file' }, ''); else history.pushState({ v: 'file' }, '');
+  updateNav();
+  try { await (SHOW[it.kind] || SHOW.other)(it, blob, st); }
+  catch (err) { console.error(err); st.className = 'stage center'; st.innerHTML = nopeHTML(it, "This file couldn't be opened. It may be damaged."); bindNope(it); }
+}
+function teardown() {
+  V.cleanup.splice(0).forEach(f => { try { f(); } catch {} });
+  if (V.url) { URL.revokeObjectURL(V.url); V.url = null; }
+  V.frame = null; V.token = '';
+  $('stage').innerHTML = '';
+}
+function closeViewer(fromPop) {
+  if (!V.item) return;
+  teardown(); V.item = null;
+  $('viewer').classList.add('hidden'); document.body.style.overflow = '';
+  render();
+  if (!fromPop) history.back();
+}
+$('vClose').onclick = () => closeViewer();
+function siblings() { return sorted(childrenOf(V.item.parent)).filter(i => i.type === 'file'); }
+function updateNav() {
+  const s = siblings(), i = s.findIndex(x => x.id === V.item.id);
+  $('vPrev').classList.toggle('hidden', i <= 0); $('vNext').classList.toggle('hidden', i < 0 || i >= s.length - 1);
+}
+function step(d) { const s = siblings(), i = s.findIndex(x => x.id === V.item.id); const n = s[i + d]; if (n) openFile(n.id, true); }
+$('vPrev').onclick = () => step(-1); $('vNext').onclick = () => step(1);
+addEventListener('keydown', e => {
+  if (!V.item || sheetEl || e.target.closest?.('input,textarea')) return;
+  if (e.key === 'Escape') { $('viewer').classList.contains('full') ? exitFull() : closeViewer(); }
+  else if (e.key === 'ArrowLeft' && !['video', 'audio'].includes(V.item.kind)) step(-1);
+  else if (e.key === 'ArrowRight' && !['video', 'audio'].includes(V.item.kind)) step(1);
+});
+$('vShare').onclick = () => shareFiles([V.item]);
+$('vMore').onclick = () => itemMenu(V.item.id, true);
+$('vFull').onclick = () => { $('viewer').classList.add('full'); $('vExitFull').classList.remove('hidden'); };
+const exitFull = () => { $('viewer').classList.remove('full'); $('vExitFull').classList.add('hidden'); };
+$('vExitFull').onclick = exitFull;
+function zoomButtons(fn) {
+  $('vOut').classList.remove('hidden'); $('vIn').classList.remove('hidden');
+  $('vOut').onclick = () => fn(1 / 1.25); $('vIn').onclick = () => fn(1.25);
+}
+// Two-finger pinch on iPad (Safari "gesture" events), with ctrl+scroll on a Mac.
+function pinch(el, onLive, onEnd) {
+  let s0 = 1;
+  const gs = e => { e.preventDefault(); s0 = 1; };
+  const gc = e => { e.preventDefault(); s0 = e.scale; onLive(s0); };
+  const ge = e => { e.preventDefault(); onEnd(s0); };
+  const wh = e => { if (!e.ctrlKey) return; e.preventDefault(); onEnd(Math.exp(-e.deltaY / 100)); };
+  el.addEventListener('gesturestart', gs); el.addEventListener('gesturechange', gc); el.addEventListener('gestureend', ge); el.addEventListener('wheel', wh, { passive: false });
+  V.cleanup.push(() => { el.removeEventListener('gesturestart', gs); el.removeEventListener('gesturechange', gc); el.removeEventListener('gestureend', ge); el.removeEventListener('wheel', wh); });
+}
+function swipe(el) {
+  let x0 = null, y0 = 0, n = 0;
+  const ts = e => { n = e.touches.length; if (n === 1) { x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; } else x0 = null; };
+  const te = e => {
+    if (x0 == null || n !== 1 || V.zoom > 1.01) return;
+    const dx = e.changedTouches[0].clientX - x0, dy = e.changedTouches[0].clientY - y0; x0 = null;
+    if (Math.abs(dx) > 70 && Math.abs(dx) > Math.abs(dy) * 1.6) step(dx < 0 ? 1 : -1);
+  };
+  el.addEventListener('touchstart', ts, { passive: true }); el.addEventListener('touchend', te);
+  V.cleanup.push(() => { el.removeEventListener('touchstart', ts); el.removeEventListener('touchend', te); });
+}
+
+const SHOW = {
+  async video(it, blob, st) {
+    st.classList.add('center');
+    V.url = URL.createObjectURL(blob.type ? blob : new Blob([blob], { type: it.mime || 'video/mp4' }));
+    const v = document.createElement('video');
+    v.controls = true; v.playsInline = true; v.preload = 'metadata'; v.src = V.url;
+    v.setAttribute('playsinline', '');
+    st.append(v);
+    let saved = 0;
+    v.addEventListener('loadedmetadata', () => {
+      if (isFinite(v.duration) && !it.dur) { it.dur = v.duration; put('items', it); }
+      if (it.pos > 5 && it.pos < v.duration - 5) { v.currentTime = it.pos; toast(`Carrying on from ${fmtTime(it.pos)}`); }
+    });
+    v.addEventListener('timeupdate', () => {
+      if (Math.abs(v.currentTime - saved) < 5) return; saved = v.currentTime;
+      it.pos = v.currentTime; put('items', it);
+    });
+    v.addEventListener('ended', () => { it.pos = 0; put('items', it); });
+    v.addEventListener('error', () => { st.innerHTML = nopeHTML(it, "This video can't play on this iPad. MP4 and MOV videos work best."); bindNope(it); });
+    V.cleanup.push(() => { if (v.currentTime > 0 && !v.ended) { it.pos = v.currentTime; put('items', it); } v.pause(); v.removeAttribute('src'); v.load(); });
+    v.play().catch(() => {});
+  },
+  async audio(it, blob, st) {
+    st.classList.add('center');
+    V.url = URL.createObjectURL(blob);
+    st.innerHTML = `<div style="text-align:center"><div style="font-size:90px">🎵</div><p style="font-weight:600;margin:6px 0 18px">${esc(it.name)}</p></div>`;
+    const a = document.createElement('audio'); a.controls = true; a.src = V.url; st.firstElementChild.append(a);
+    V.cleanup.push(() => { a.pause(); a.removeAttribute('src'); a.load(); });
+    a.play().catch(() => {});
+  },
+  async html(it, blob, st) {
+    $('viewer').classList.add('light');
+    for (const b of ['vFull', 'vReload']) $(b).classList.remove('hidden');
+    const html = await blob.text();
+    const data = (await get('appdata', it.id))?.data || {};
+    V.token = uid();
+    const f = document.createElement('iframe');
+    f.setAttribute('sandbox', 'allow-scripts allow-forms allow-modals allow-popups allow-popups-to-escape-sandbox allow-pointer-lock allow-downloads');
+    f.setAttribute('allow', 'fullscreen; autoplay; clipboard-write; accelerometer; gyroscope');
+    f.title = it.name;
+    f.srcdoc = inject(html, shim(data, V.token));
+    st.append(f); V.frame = f;
+    $('vReload').onclick = () => openFile(it.id, true);
+  },
+  async image(it, blob, st) {
+    V.url = URL.createObjectURL(blob);
+    const img = await loadImg(V.url).catch(() => null);
+    if (!img) throw new Error('image');
+    const wrap = document.createElement('div'); wrap.className = 'imgwrap'; wrap.append(img); st.append(wrap);
+    img.alt = it.name; img.draggable = false;
+    const base = () => Math.min(st.clientWidth / img.naturalWidth, st.clientHeight / img.naturalHeight, 1);
+    const apply = () => { const s = base() * V.zoom; img.style.width = img.naturalWidth * s + 'px'; img.style.height = img.naturalHeight * s + 'px'; img.style.transform = ''; };
+    const setZoom = (z, cx = st.clientWidth / 2, cy = st.clientHeight / 2) => {
+      const old = V.zoom; V.zoom = Math.max(1, Math.min(8, z));
+      const fx = (st.scrollLeft + cx) / old, fy = (st.scrollTop + cy) / old;
+      apply(); st.scrollLeft = fx * V.zoom - cx; st.scrollTop = fy * V.zoom - cy;
+    };
+    apply();
+    const ro = new ResizeObserver(apply); ro.observe(st); V.cleanup.push(() => ro.disconnect());
+    zoomButtons(f => setZoom(V.zoom * f));
+    pinch(st, s => { img.style.transform = `scale(${Math.max(1 / V.zoom, s)})`; }, s => setZoom(V.zoom * s));
+    let last = 0;
+    img.addEventListener('click', e => { const n = Date.now(); if (n - last < 320) { const r = st.getBoundingClientRect(); setZoom(V.zoom > 1.01 ? 1 : 2.5, e.clientX - r.left, e.clientY - r.top); last = 0; } else last = n; });
+    swipe(st);
+  },
+  async pdf(it, blob, st) {
+    st.classList.add('center'); st.innerHTML = '<div class="spinner"></div>';
+    const pdfjs = await loadPdfjs();
+    const task = pdfjs.getDocument(pdfOpts(await blob.arrayBuffer()));
+    task.onPassword = (cb, reason) => ask({ title: 'This PDF has a password', sub: reason === 2 ? 'That password was not right. Try again.' : it.name, value: '', ok: 'Open', password: true })
+      .then(p => p == null ? (task.destroy(), closeViewer()) : cb(p));
+    const doc = await task.promise;
+    if (V.item !== it) { task.destroy(); return; }
+    V.cleanup.push(() => task.destroy());
+    st.className = 'stage'; st.innerHTML = '';
+    const pagesEl = document.createElement('div'); pagesEl.className = 'pages'; st.append(pagesEl);
+    const first = (await doc.getPage(1)).getViewport({ scale: 1 });
+    const sizes = Array.from({ length: doc.numPages }, () => ({ w: first.width, h: first.height }));
+    const els = sizes.map((_, i) => { const d = document.createElement('div'); d.className = 'page'; d.dataset.n = i + 1; d.innerHTML = `<span class="pn">${i + 1}</span>`; pagesEl.append(d); return d; });
+    const rendered = new Map(); // page number -> {scale, task}
+    const fitScale = () => Math.min(1100, st.clientWidth - 24) / first.width;
+    const layout = () => { const s = fitScale() * V.zoom; els.forEach((d, i) => { d.style.width = sizes[i].w * s + 'px'; d.style.height = sizes[i].h * s + 'px'; }); };
+    const MAXPX = 12e6; // iPad limit for one picture's size
+    async function draw(n) {
+      const d = els[n - 1]; const want = fitScale() * V.zoom;
+      const r = rendered.get(n); if (r && Math.abs(r.scale - want) < 0.01) return;
+      r?.task?.cancel();
+      const page = await doc.getPage(n);
+      const vp1 = page.getViewport({ scale: 1 });
+      if (vp1.width !== sizes[n - 1].w || vp1.height !== sizes[n - 1].h) { sizes[n - 1] = { w: vp1.width, h: vp1.height }; layout(); }
+      let px = want * (devicePixelRatio || 1);
+      if (vp1.width * vp1.height * px * px > MAXPX) px = Math.sqrt(MAXPX / (vp1.width * vp1.height));
+      const vp = page.getViewport({ scale: px });
+      const c = document.createElement('canvas'); c.width = Math.floor(vp.width); c.height = Math.floor(vp.height);
+      const entry = { scale: want }; rendered.set(n, entry);
+      entry.task = page.render({ canvasContext: c.getContext('2d'), viewport: vp });
+      try { await entry.task.promise; } catch { return; }
+      if (rendered.get(n) !== entry) return;
+      d.querySelector('canvas')?.remove(); d.prepend(c);
+    }
+    function forget(n) { const r = rendered.get(n); if (!r) return; r.task?.cancel(); rendered.delete(n); const c = els[n - 1].querySelector('canvas'); if (c) { c.width = c.height = 0; c.remove(); } }
+    let ticking = false;
+    function update() {
+      ticking = false; if (V.item !== it) return;
+      const top = st.scrollTop, bot = top + st.clientHeight, pad = st.clientHeight;
+      let cur = 1;
+      els.forEach((d, i) => {
+        const y = d.offsetTop, h = d.offsetHeight, n = i + 1;
+        if (y <= top + st.clientHeight / 3) cur = n;
+        if (y + h >= top - pad && y <= bot + pad) draw(n); else forget(n);
+      });
+      $('vSub').textContent = `${cur} of ${doc.numPages}`;
+    }
+    const kick = () => { if (!ticking) { ticking = true; requestAnimationFrame(update); } };
+    st.addEventListener('scroll', kick, { passive: true });
+    V.cleanup.push(() => st.removeEventListener('scroll', kick));
+    const setZoom = (z, cx = st.clientWidth / 2, cy = st.clientHeight / 2) => {
+      const old = V.zoom; V.zoom = Math.max(0.5, Math.min(6, z));
+      const fx = (st.scrollLeft + cx) / old, fy = (st.scrollTop + cy) / old;
+      pagesEl.style.transform = ''; layout();
+      st.scrollLeft = fx * V.zoom - cx; st.scrollTop = fy * V.zoom - cy; kick();
+    };
+    layout(); update();
+    const ro = new ResizeObserver(() => { layout(); kick(); }); ro.observe(st); V.cleanup.push(() => ro.disconnect());
+    zoomButtons(f => setZoom(V.zoom * f));
+    pinch(st, s => { pagesEl.style.transform = `scale(${s})`; }, s => setZoom(V.zoom * s));
+    if (!it.pages) { it.pages = doc.numPages; put('items', it); }
+  },
+  async text(it, blob, st) {
+    $('viewer').classList.add('light');
+    const pre = document.createElement('pre'); pre.className = 'textview';
+    const t = await blob.text();
+    pre.textContent = t.length > 3e6 ? t.slice(0, 3e6) + '\n\n… (the rest of this file is too long to show)' : t;
+    st.append(pre); fontZoom(pre, 15);
+  },
+  async table(it, blob, st) {
+    $('viewer').classList.add('light');
+    const rows = parseCSV(await blob.text(), ext(it.name) === 'tsv' ? '\t' : null);
+    const max = 5000; const head = rows[0] || [];
+    const wrap = document.createElement('div'); wrap.className = 'tablewrap';
+    wrap.innerHTML = `<table><thead><tr>${head.map(c => `<th>${esc(c)}</th>`).join('')}</tr></thead><tbody>${rows.slice(1, max).map(r => `<tr>${r.map(c => `<td title="${esc(c)}">${esc(c)}</td>`).join('')}</tr>`).join('')}</tbody></table>` +
+      (rows.length > max ? `<p class="hint">Showing the first ${max} rows of ${rows.length}.</p>` : '');
+    st.append(wrap); fontZoom(wrap.firstElementChild, 14);
+    $('vSub').textContent = `${Math.max(0, rows.length - 1)} rows`;
+  },
+  async other(it, blob, st) {
+    st.classList.add('center');
+    st.innerHTML = nopeHTML(it, `My Files can't show ${ext(it.name) ? '.' + esc(ext(it.name)) + ' files' : 'this kind of file'} itself. Tap below to open it in another app on this iPad, like Pages, Word or Keynote.`);
+    bindNope(it);
+  },
+};
+function fontZoom(el, base) {
+  let z = +(localStorage.getItem('mf.font') || 1);
+  const apply = () => { el.style.fontSize = (base * z).toFixed(1) + 'px'; localStorage.setItem('mf.font', z); };
+  apply(); zoomButtons(f => { z = Math.max(0.6, Math.min(3, z * f)); apply(); });
+}
+function nopeHTML(it, msg) {
+  return `<div class="nope"><div class="big">${GLYPH[it.kind] || '📄'}</div><p>${msg}</p><button class="btn pri" data-open-in>Open in another app</button></div>`;
+}
+function bindNope(it) { $('stage').querySelector('[data-open-in]')?.addEventListener('click', () => shareFiles([it])); }
+function parseCSV(text, sep) {
+  if (!sep) { const line = text.slice(0, text.indexOf('\n') + 1 || 2000); sep = [',', ';', '\t'].sort((a, b) => line.split(b).length - line.split(a).length)[0]; }
+  const rows = []; let row = [], cell = '', q = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (q) { if (c === '"') { if (text[i + 1] === '"') { cell += '"'; i++; } else q = false; } else cell += c; }
+    else if (c === '"') q = true;
+    else if (c === sep) { row.push(cell); cell = ''; }
+    else if (c === '\n' || c === '\r') { if (c === '\r' && text[i + 1] === '\n') i++; row.push(cell); rows.push(row); row = []; cell = ''; }
+    else cell += c;
+  }
+  if (cell || row.length) { row.push(cell); rows.push(row); }
+  return rows;
+}
+
+/* ---------- sharing ---------- */
+async function shareFiles(items) {
+  try {
+    const files = [];
+    for (const it of items) { const r = await get('blobs', it.id); if (r) files.push(new File([r.blob], it.name, { type: it.mime || r.blob.type || 'application/octet-stream' })); }
+    if (navigator.canShare?.({ files })) { await navigator.share({ files }); return; }
+    // No share sheet (e.g. some desktop browsers): download instead.
+    for (const f of files) { const a = document.createElement('a'); a.href = URL.createObjectURL(f); a.download = f.name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 30000); }
+  } catch (e) { if (e?.name !== 'AbortError') toast("Couldn't share that file", 3000); }
+}
+
+/* ---------- menus and sheets ---------- */
+let sheetEl = null;
+function sheet(html, onReady) {
+  closeSheet();
+  const s = document.createElement('div'); s.className = 'scrim';
+  s.innerHTML = `<div class="sheet" role="dialog" aria-modal="true">${html}</div>`;
+  s.addEventListener('pointerdown', e => { if (e.target === s) s.dataset.down = 1; });
+  s.addEventListener('click', e => { if (e.target === s && s.dataset.down) closeSheet(); delete s.dataset.down; });
+  document.body.append(s); sheetEl = s;
+  s.querySelectorAll('[data-close]').forEach(b => b.onclick = closeSheet);
+  onReady?.(s.firstElementChild);
+  s.querySelector('input')?.focus({ preventScroll: true });
+  return s.firstElementChild;
+}
+function closeSheet() { if (!sheetEl) return false; const s = sheetEl; sheetEl = null; s.onclosed?.(); s.remove(); return true; }
+function ask({ title, sub = '', value = '', ok = 'Save', password = false }) {
+  return new Promise(res => {
+    let answered = false;
+    sheet(`<h3>${esc(title)}</h3>${sub ? `<p class="sub">${esc(sub)}</p>` : ''}<form><input type="${password ? 'password' : 'text'}" value="${esc(value)}" autocomplete="off">
+      <div class="row"><button type="button" class="btn" data-close>Cancel</button><button class="btn pri">${esc(ok)}</button></div></form>`, el => {
+      const inp = el.querySelector('input');
+      if (value && !password) { const dot = value.lastIndexOf('.'); setTimeout(() => inp.setSelectionRange(0, dot > 0 ? dot : value.length), 30); }
+      el.querySelector('form').onsubmit = e => { e.preventDefault(); const v = inp.value.trim(); if (!v && !password) return inp.focus(); answered = true; closeSheet(); res(v); };
+    });
+    sheetEl.onclosed = () => { if (!answered) res(null); };
+  });
+}
+function confirmSheet(title, sub, ok) {
+  return new Promise(res => {
+    let a = false;
+    sheet(`<h3>${esc(title)}</h3><p class="sub">${esc(sub)}</p><div class="row"><button class="btn" data-close>Cancel</button><button class="btn pri" style="background:var(--danger)" id="okBtn">${esc(ok)}</button></div>`,
+      el => el.querySelector('#okBtn').onclick = () => { a = true; closeSheet(); res(true); });
+    sheetEl.onclosed = () => { if (!a) res(false); };
+  });
+}
+function itemMenu(id, inViewer) {
+  const it = byId(id); if (!it) return;
+  const file = it.type === 'file';
+  const opts = [
+    !inViewer && ['open', file ? '▶︎  Open' : '📂  Open'],
+    file && ['share', '⤴︎  Share or open in another app'],
+    ['rename', '✏️  Rename'],
+    ['move', '📁  Move to folder'],
+    file && ['info', 'ⓘ  Details'],
+    ['delete', '🗑  Delete', 'danger'],
+  ].filter(Boolean);
+  sheet(`<h3 style="word-break:break-word">${esc(it.name)}</h3><p class="sub">${file ? `${LABEL[it.kind]} · ${fmtSize(it.size)}` : 'Folder'}</p>
+    <div class="menu">${opts.map(([k, t, c]) => `<button data-k="${k}" class="${c || ''}">${t}</button>`).join('')}</div>
+    <div class="row"><button class="btn" data-close>Close</button></div>`, el => {
+    el.querySelectorAll('[data-k]').forEach(b => b.onclick = async () => {
+      const k = b.dataset.k; closeSheet();
+      if (k === 'open') file ? openFile(id) : openFolder(id);
+      if (k === 'share') shareFiles([it]);
+      if (k === 'rename') renameItem(it);
+      if (k === 'move') moveItems([id]);
+      if (k === 'info') info(it);
+      if (k === 'delete') { await removeItems([id]); if (inViewer && !byId(id)) closeViewer(); }
+    });
+  });
+}
+async function renameItem(it) {
+  const n = await ask({ title: 'Rename', value: it.name, ok: 'Rename' }); if (!n || n === it.name) return;
+  it.name = n; await put('items', it);
+  if (V.item?.id === it.id) $('vTitle').textContent = n;
+  render();
+}
+async function newFolder() {
+  const n = await ask({ title: 'New folder', sub: S.folder !== 'root' ? `Inside “${byId(S.folder).name}”` : '', value: '', ok: 'Create' }); if (!n) return;
+  const f = { id: uid(), type: 'folder', name: n, parent: S.q ? 'root' : S.folder, added: Date.now() };
+  await put('items', f); S.items.push(f); render();
+}
+$('folderBtn').onclick = newFolder;
+function moveItems(ids) {
+  const banned = new Set(ids); ids.forEach(i => descendants(i).forEach(d => banned.add(d.id)));
+  const rows = [];
+  const walk = (p, depth) => sorted(childrenOf(p).filter(i => i.type === 'folder' && !banned.has(i.id))).forEach(f => { rows.push([f.id, f.name, depth]); walk(f.id, depth + 1); });
+  rows.push(['root', 'My Files (top level)', 0]); walk('root', 1);
+  sheet(`<h3>Move ${ids.length === 1 ? '“' + esc(byId(ids[0]).name) + '”' : ids.length + ' items'}</h3><p class="sub">Pick a folder.</p>
+    <div class="menu tree">${rows.map(([id, n, d]) => `<button data-id="${id}" style="padding-left:${16 + d * 20}px">${id === 'root' ? '🏠' : '📁'}  ${esc(n)}</button>`).join('')}
+    <button data-new>＋  New folder…</button></div><div class="row"><button class="btn" data-close>Cancel</button></div>`, el => {
+    el.querySelectorAll('[data-id]').forEach(b => b.onclick = async () => {
+      const to = b.dataset.id; closeSheet();
+      for (const id of ids) { const it = byId(id); if (it.parent !== to) { it.parent = to; await put('items', it); } }
+      toast(`Moved to ${to === 'root' ? 'My Files' : byId(to).name}`); if (S.sel) S.sel = null; render();
+    });
+    el.querySelector('[data-new]').onclick = async () => {
+      closeSheet();
+      const n = await ask({ title: 'New folder', ok: 'Create and move' }); if (!n) return;
+      const f = { id: uid(), type: 'folder', name: n, parent: S.folder === 'root' || banned.has(S.folder) ? 'root' : S.folder, added: Date.now() };
+      await put('items', f); S.items.push(f);
+      for (const id of ids) { const it = byId(id); it.parent = f.id; await put('items', it); }
+      toast(`Moved to ${n}`); if (S.sel) S.sel = null; render();
+    };
+  });
+}
+async function removeItems(ids) {
+  const set = new Set(ids); ids.forEach(i => descendants(i).forEach(d => set.add(d.id)));
+  const files = [...set].map(byId).filter(i => i.type === 'file').length;
+  const what = ids.length === 1 ? `“${byId(ids[0]).name}”` : `${ids.length} items`;
+  const ok = await confirmSheet(`Delete ${what}?`, `${files ? `${files} file${files > 1 ? 's' : ''} will be removed from this iPad's My Files. ` : ''}This can't be undone. The original in the Files app is not touched.`, 'Delete');
+  if (!ok) return;
+  for (const id of set) { await del('items', id); await del('blobs', id); await del('thumbs', id); await del('appdata', id); const u = S.thumbs.get(id); if (u) { URL.revokeObjectURL(u); S.thumbs.delete(id); } }
+  S.items = S.items.filter(i => !set.has(i.id));
+  if (!byId(S.folder) && S.folder !== 'root') S.folder = 'root';
+  if (S.sel) S.sel = null;
+  toast('Deleted'); render();
+}
+function info(it) {
+  const where = pathOf(it.parent).map(x => x.name).join(' › ') || 'My Files';
+  const rows = [['Kind', LABEL[it.kind] + (ext(it.name) ? ` (.${ext(it.name)})` : '')], ['Size', fmtSize(it.size)], ['Added', fmtDate(it.added)], ['Folder', where]];
+  if (it.dur) rows.push(['Length', fmtTime(it.dur)]);
+  if (it.pages) rows.push(['Pages', it.pages]);
+  if (it.title && it.title !== it.name) rows.push(['Page title', it.title]);
+  sheet(`<h3 style="word-break:break-word">${esc(it.name)}</h3><dl class="info">${rows.map(([a, b]) => `<dt>${esc(a)}</dt><dd>${esc(b)}</dd>`).join('')}</dl>
+    <div class="row"><button class="btn" data-close>Close</button></div>`);
+}
+$('installHelp').onclick = () => sheet(`<h3>Put My Files on an iPad</h3>
+  <ol class="steps">
+    <li>Open this page's web address in <b>Safari</b> on the iPad.</li>
+    <li>Tap the <b>Share</b> button (the square with an arrow), then <b>Add to Home Screen</b>.</li>
+    <li>Open <b>My Files</b> from the Home Screen and tap <b>＋ Add files</b> to pick videos, web pages and PDFs from the Files app.</li>
+  </ol>
+  <p class="sub" style="margin-top:12px">Each iPad keeps its own files. To give someone a file, open it and tap <b>Share</b>, then AirDrop or Messages; they add it to their own My Files.</p>
+  <div class="row"><button class="btn pri" data-close>Got it</button></div>`);
+
+let toastT = 0;
+function toast(msg, ms = 1800) {
+  let t = document.querySelector('.toast'); if (!t) { t = document.createElement('div'); t.className = 'toast'; t.setAttribute('role', 'status'); document.body.append(t); }
+  t.textContent = msg; clearTimeout(toastT); toastT = setTimeout(() => t.remove(), ms);
+}
+
+/* ---------- start ---------- */
+(async function start() {
+  try {
+    S.items = await all('items');
+    for (const t of await all('thumbs')) S.thumbs.set(t.id, URL.createObjectURL(t.blob));
+  } catch (e) { console.error(e); toast("This browser can't save files here. Try Safari, and not in Private mode.", 8000); }
+  history.replaceState({ v: 'home' }, '');
+  render();
+  if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});
+})();
+</script>
+</body>
+</html>
